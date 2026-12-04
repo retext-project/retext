@@ -125,6 +125,23 @@ class WebEnginePreviewSyncScrollTeardownTest(unittest.TestCase):
             app.processEvents()
             QTest.qWait(10)
 
+    def test_deletionWithoutDisconnectDoesNotCrash(self):
+        # ReTextWindow.closeTab() deletes the whole tab without calling
+        # disconnectExternalSignals(), so stopping the timer there is not
+        # enough: the timer must be destroyed together with the page.
+        preview = self.createPreview()
+        preview.setHtml('<p>Hello</p>', QUrl())
+        self.waitForStabilityTimerToStart(preview)
+
+        # Keep SyncScroll alive on the Python side, as a lingering
+        # reference would, while the page itself is deleted.
+        syncscroll = preview.syncscroll  # noqa: F841
+        self.previews.remove(preview)
+        preview.deleteLater()
+        for _ in range(80):
+            app.processEvents()
+            QTest.qWait(10)
+
 
 @unittest.skipUnless(ReTextWebEnginePreview is not None and RUN_RENDERING_TESTS, SKIP_REASON)
 class GetPositionMapMissingBodyTest(unittest.TestCase):
