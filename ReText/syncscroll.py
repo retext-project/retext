@@ -72,11 +72,15 @@ class SyncScroll:
         self._updatePreviewScrollPosition()
 
     def handleEditorScrolled(self, editorViewportOffset):
+        # Always record the new offset, even when the editor is only being
+        # scrolled to follow the preview: otherwise the next
+        # _updatePreviewScrollPosition() (e.g. on contentsSizeChanged) would
+        # sync the preview back to a stale editor position and make it jump.
+        self.editorViewportOffset = editorViewportOffset
         # If we are programmatically updating the editor due to preview scroll,
-        # ignore this event to avoid feedback loops.
+        # do not update the preview again, to avoid feedback loops.
         if self._updating_editor:
             return
-        self.editorViewportOffset = editorViewportOffset
         self._updatePreviewScrollPosition()
 
     def handleCursorPositionChanged(self, editorCursorPosition):
@@ -89,7 +93,17 @@ class SyncScroll:
         self.previewPositionBeforeLoad = self.frame.scrollPosition()
         self.contentIsLoading = True
 
-    def _handleLoadFinished(self):
+    def _handleLoadFinished(self, ok=True):
+        if not ok:
+            # A navigation that was rejected in acceptNavigationRequest()
+            # (e.g. clicking a link, or a collapsible heading toggle) still
+            # emits loadStarted and then loadFinished(False), but the page
+            # content was never replaced. Do not treat it as a reload:
+            # restoring the old scroll position or re-syncing with the
+            # editor would make the preview jump while the user scrolls.
+            self.contentIsLoading = False
+            self.stabilityTimer.stop()
+            return
         self.stabilityTimer.start(500)
         self._updatePreviewScrollPosition()
 
@@ -99,8 +113,19 @@ class SyncScroll:
         self._updatePreviewScrollPosition()
 
     def _handlePreviewResized(self):
-        self.frame.getPositionMap(self._setPositionMap)
-        self._updatePreviewScrollPosition()
+        if self.contentIsLoading:
+            self.frame.getPositionMap(self._setPositionMap)
+            self._updatePreviewScrollPosition()
+            return
+
+        # The content moved (e.g. a preview section was collapsed or
+        # expanded): wait for the new position map before syncing with
+        # the editor, the current one is stale.
+        def positionMapReady(posmap):
+            self._setPositionMap(posmap)
+            self._updatePreviewScrollPosition()
+
+        self.frame.getPositionMap(positionMapReady)
 
     def _linearScale(self, fromValue, fromMin, fromMax, toMin, toMax):
         fromRange = fromMax - fromMin
