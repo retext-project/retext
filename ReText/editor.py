@@ -583,6 +583,8 @@ class ReTextEdit(QTextEdit):
         if markupClass == MarkdownMarkup:
             return f'![{QFileInfo(link).baseName()}]({link})'
         elif markupClass == ReStructuredTextMarkup:
+            # Docutils drops unescaped whitespace and backslashes from the URI
+            link = re.sub(r'([\\\s])', r'\\\1', link)
             return f'.. image:: {link}'
         elif markupClass == TextileMarkup:
             return f'!{link}!'

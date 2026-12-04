@@ -175,6 +175,15 @@ class TestClipboardHandling(unittest.TestCase):
         self.editor.pasteImage()
         self.assertTrue('.. image:: myimage.jpg' in self.editor.toPlainText())
 
+    def test_getImageMarkup_RestructuredText_escapesPath(self):
+        self.dummytab.markupClass = ReStructuredTextMarkup
+        self.dummytab.fileName = None
+
+        self.assertEqual(self.editor.getImageMarkup('my image.jpg'),
+                         '.. image:: my\\ image.jpg')
+        self.assertEqual(self.editor.getImageMarkup('images\\my.jpg'),
+                         '.. image:: images\\\\my.jpg')
+
 
 class TestSurround(unittest.TestCase):
 
