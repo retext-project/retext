@@ -56,7 +56,7 @@ class SyncScroll:
 
         # After the page is loaded, monitor it for some time to make sure that the
         # contents have settled and the scroll position will not change anymore.
-        self.stabilityTimer = QTimer()
+        self.stabilityTimer = QTimer(self.frame)
         self.stabilityTimer.setSingleShot(True)
         self.stabilityTimer.timeout.connect(self._handleRenderingFinished)
 
