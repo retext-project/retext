@@ -244,5 +244,35 @@ class WebEngineHeadingCollapseTest(unittest.TestCase):
         self.assertFalse(self.isHidden(preview))
 
 
+    def test_collapsedSectionHidesExpandedSubsectionContent(self):
+        # Markdown output is flat: a subsection's paragraphs are siblings
+        # of the parent section's heading. Collapsing the parent must hide
+        # them even if the subsection itself is expanded.
+        preview = self.createPreview()
+        nestedBody = ('<h1>Title</h1><p>Intro.</p>'
+                      '<h2>Section A</h2><p id="pa">Paragraph A.</p>'
+                      '<h3>Subsection A1</h3><p id="pa1">Paragraph A1.</p>'
+                      '<h2>Section B</h2><p id="pb">Paragraph B.</p>')
+        headers = buildHeaders(False, preview.headingCollapseState)
+        preview.setHtml(headers + nestedBody, BASE_URL)
+        for _ in range(150):
+            app.processEvents()
+            QTest.qWait(20)
+            if self.evalJs(preview, 'typeof window.retextSetAllCollapsed') == 'function':
+                break
+        else:
+            self.fail('preview did not finish loading the injected script')
+        self.assertFalse(self.isHidden(preview, '#pa1'))
+
+        self.clickToggle(preview, 0)  # collapse "Section A", A1 stays expanded
+        self.assertTrue(self.isHidden(preview, '#pa'))
+        self.assertTrue(self.isHidden(preview, 'h3'))
+        self.assertTrue(self.isHidden(preview, '#pa1'))
+        self.assertFalse(self.isHidden(preview, '#pb'))
+
+        self.clickToggle(preview, 0)  # expand "Section A" again
+        self.assertFalse(self.isHidden(preview, '#pa1'))
+
+
 if __name__ == '__main__':
     unittest.main()

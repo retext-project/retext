@@ -149,11 +149,23 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 
     function applyVisibility() {
+        // Two passes: in flat (Markdown) output, a subsection's nodes are
+        // also part of its parent section's scope, so an expanded
+        // subsection must not make visible again what a collapsed
+        // ancestor section has just hidden. Show everything first, then
+        // hide, so that hiding always wins.
         records.forEach(function(record) {
             record.scope.forEach(function(node) {
-                node.style.display = record.collapsed ? "none" : "";
+                node.style.display = "";
             });
             record.toggle.textContent = record.collapsed ? "▸" : "▾";
+        });
+        records.forEach(function(record) {
+            if (record.collapsed) {
+                record.scope.forEach(function(node) {
+                    node.style.display = "none";
+                });
+            }
         });
     }
 
