@@ -451,6 +451,25 @@ class TestWindow(unittest.TestCase):
         with suppress(PermissionError):
             os.remove(fileName)
 
+    def test_cssFileNextToDocumentIsDetected(self):
+        originalCwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                os.chdir(path_to_testdata)
+                fileName = os.path.join(directory, 'document.md')
+                with open(fileName, 'w', encoding='utf-8') as tempFile:
+                    tempFile.write('text')
+                with open(os.path.join(directory, 'document.css'), 'w', encoding='utf-8') as tempFile:
+                    tempFile.write('p { color: red; }')
+                window = ReTextWindow()
+                window.createNew('')
+                window.openFileWrapper(fileName)
+                self.assertEqual(1, window.tabWidget.count())
+                self.assertTrue(window.currentTab.cssFileExists)
+                window.closeTab(0)
+            finally:
+                os.chdir(originalCwd)
+
     def test_autoSave(self):
         self.globalSettingsMock.autoSave = True
         window = ReTextWindow()
