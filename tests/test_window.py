@@ -18,7 +18,6 @@
 
 import os
 import platform
-import shutil
 import sys
 import tempfile
 import unittest
@@ -453,22 +452,23 @@ class TestWindow(unittest.TestCase):
             os.remove(fileName)
 
     def test_cssFileNextToDocumentIsDetected(self):
-        directory = tempfile.mkdtemp()
-        # Cleanups run in reverse order: leave the directory before removing it
-        self.addCleanup(shutil.rmtree, directory, ignore_errors=True)
-        self.addCleanup(os.chdir, os.getcwd())
-        os.chdir(path_to_testdata)
-        fileName = os.path.join(directory, 'document.md')
-        with open(fileName, 'w', encoding='utf-8') as tempFile:
-            tempFile.write('text')
-        with open(os.path.join(directory, 'document.css'), 'w', encoding='utf-8') as tempFile:
-            tempFile.write('p { color: red; }')
-        window = ReTextWindow()
-        window.createNew('')
-        window.openFileWrapper(fileName)
-        self.assertEqual(1, window.tabWidget.count())
-        self.assertTrue(window.currentTab.cssFileExists)
-        window.closeTab(0)
+        originalCwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                os.chdir(path_to_testdata)
+                fileName = os.path.join(directory, 'document.md')
+                with open(fileName, 'w', encoding='utf-8') as tempFile:
+                    tempFile.write('text')
+                with open(os.path.join(directory, 'document.css'), 'w', encoding='utf-8') as tempFile:
+                    tempFile.write('p { color: red; }')
+                window = ReTextWindow()
+                window.createNew('')
+                window.openFileWrapper(fileName)
+                self.assertEqual(1, window.tabWidget.count())
+                self.assertTrue(window.currentTab.cssFileExists)
+                window.closeTab(0)
+            finally:
+                os.chdir(originalCwd)
 
     def test_autoSave(self):
         self.globalSettingsMock.autoSave = True
