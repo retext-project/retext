@@ -370,7 +370,7 @@ class ReTextTab(QSplitter):
         self.editBox.document().setModified(False)
         self.handleModificationChanged()
 
-        cssFileName = self.getBaseName() + '.css'
+        cssFileName = os.path.join(dirname(self._fileName), self.getBaseName() + '.css')
         self.cssFileExists = QFile.exists(cssFileName)
 
         if previousFileName != self._fileName:
