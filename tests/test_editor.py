@@ -69,6 +69,15 @@ class TestIndentation(unittest.TestCase):
         self.assertEqual('    foo\n    bar\nbaz',
                          self.document.toPlainText())
 
+    def test_indentMoreWithSelectionEndingAtLineStart(self):
+        cursor = QTextCursor(self.document)
+        cursor.setPosition(0)
+        cursor.setPosition(8, QTextCursor.MoveMode.KeepAnchor)
+        self.assertEqual('foo\u2029bar\u2029', cursor.selectedText())
+        documentIndentMore(self.document, cursor, self.settings)
+        self.assertEqual('    foo\n    bar\nbaz',
+                         self.document.toPlainText())
+
     def test_indentMoreInList(self):
         self.document.setPlainText('- one\n- ')
         cursor = QTextCursor(self.document)
@@ -98,6 +107,14 @@ class TestIndentation(unittest.TestCase):
         documentIndentLess(self.document, cursor, self.settings)
         self.assertEqual('foo\nbar\nbaz', self.document.toPlainText())
 
+
+    def test_indentLessWithSelectionEndingAtLineStart(self):
+        self.document.setPlainText('    foo\n    bar\n    baz')
+        cursor = QTextCursor(self.document)
+        cursor.setPosition(0)
+        cursor.setPosition(16, QTextCursor.MoveMode.KeepAnchor)
+        documentIndentLess(self.document, cursor, self.settings)
+        self.assertEqual('foo\nbar\n    baz', self.document.toPlainText())
 
 class TestClipboardHandling(unittest.TestCase):
     class DummyReTextTab:

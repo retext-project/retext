@@ -107,14 +107,25 @@ def getColor(colorName):
         updateColorScheme()
     return colorValues[colorName]
 
+def selectedBlocks(document, cursor):
+    """Return the first selected block and the block after the last one.
+
+    A selection that ends at the start of a line (e.g. after Shift+Down)
+    does not include that line.
+    """
+    start = document.findBlock(cursor.selectionStart())
+    end = document.findBlock(cursor.selectionEnd())
+    if cursor.selectionEnd() != end.position() or end == start:
+        end = end.next()
+    return start, end
+
 def documentIndentMore(document, cursor, globalSettings=globalSettings):
     if globalSettings.tabInsertsSpaces:
         indent = ' ' * globalSettings.tabWidth
     else:
         indent = '\t'
     if cursor.hasSelection():
-        block = document.findBlock(cursor.selectionStart())
-        end = document.findBlock(cursor.selectionEnd()).next()
+        block, end = selectedBlocks(document, cursor)
         cursor.beginEditBlock()
         while block != end:
             cursor.setPosition(block.position())
@@ -137,8 +148,7 @@ def documentIndentMore(document, cursor, globalSettings=globalSettings):
 
 def documentIndentLess(document, cursor, globalSettings=globalSettings):
     if cursor.hasSelection():
-        block = document.findBlock(cursor.selectionStart())
-        end = document.findBlock(cursor.selectionEnd()).next()
+        block, end = selectedBlocks(document, cursor)
     else:
         block = document.findBlock(cursor.position())
         end = block.next()
