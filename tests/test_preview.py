@@ -17,11 +17,12 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import sys
+import tempfile
 import unittest
 import warnings
 from unittest.mock import MagicMock, patch
 
-from PyQt6.QtCore import QPoint, Qt
+from PyQt6.QtCore import QDir, QPoint, Qt, QUrl
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QTextEdit
 
@@ -275,6 +276,40 @@ class PreviewSyncScrollTest(unittest.TestCase):
         preview.syncscroll.stabilityTimer.stop()
         self.previews.remove(preview)
         preview.deleteLater()
+
+
+class PreviewOpenLinkTest(unittest.TestCase):
+
+    def setUp(self):
+        patch('ReText.preview.globalSettings', MagicMock(syncScroll=False, scrollFactor=1.0,
+                                                         handleWebLinks=False)).start()
+        self.desktopServices = patch('ReText.preview.QDesktopServices').start()
+        tempDir = tempfile.TemporaryDirectory()
+        self.addCleanup(tempDir.cleanup)
+        oldCurrentDir = QDir.currentPath()
+        self.addCleanup(QDir.setCurrent, oldCurrentDir)
+        QDir.setCurrent(tempDir.name)
+        self.tab = MagicMock()
+        self.preview = ReTextPreview(self.tab)
+
+    def tearDown(self):
+        self.preview.deleteLater()
+        patch.stopall()
+
+    def test_relativeLinkWithFragmentOpensFile(self):
+        self.preview.openInternal(QUrl('other.md#intro'))
+        self.tab.openSourceFile.assert_called_once_with(QDir.current().filePath('other.md'))
+        self.desktopServices.openUrl.assert_not_called()
+
+    def test_relativeLinkWithEncodedSpaceOpensFile(self):
+        self.preview.openInternal(QUrl('my%20notes.md'))
+        self.tab.openSourceFile.assert_called_once_with(QDir.current().filePath('my notes.md'))
+
+    def test_fragmentOnlyLinkScrollsToAnchor(self):
+        with patch.object(self.preview, 'scrollToAnchor') as scrollToAnchor:
+            self.preview.openInternal(QUrl('#intro'))
+        scrollToAnchor.assert_called_once_with('intro')
+        self.tab.openSourceFile.assert_not_called()
 
 
 if __name__ == '__main__':

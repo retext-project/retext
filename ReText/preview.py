@@ -203,7 +203,7 @@ class ReTextPreview(QTextBrowser):
             self.scrollToAnchor(url[1:])
             return
         elif link.isRelative():
-            fileToOpen = QDir.current().filePath(url)
+            fileToOpen = QDir.current().filePath(link.path())
         else:
             fileToOpen = link.toLocalFile() if link.isLocalFile() else None
         if fileToOpen is not None:
