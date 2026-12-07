@@ -829,12 +829,16 @@ class ReTextWindow(QMainWindow):
         if visible:
             self.searchEdit.setFocus(Qt.FocusReason.ShortcutFocusReason)
 
-    def find(self, back=False, replace=False):
+    def getFindFlags(self, back=False):
         flags = QTextDocument.FindFlag(0)
         if back:
             flags |= QTextDocument.FindFlag.FindBackward
         if self.csBox.isChecked():
             flags |= QTextDocument.FindFlag.FindCaseSensitively
+        return flags
+
+    def find(self, back=False, replace=False):
+        flags = self.getFindFlags(back)
         text = self.searchEdit.text()
         replaceText = self.replaceEdit.text() if replace else None
         found = self.currentTab.find(text, flags, replaceText=replaceText)
@@ -843,7 +847,7 @@ class ReTextWindow(QMainWindow):
     def replaceAll(self):
         text = self.searchEdit.text()
         replaceText = self.replaceEdit.text()
-        found = self.currentTab.replaceAll(text, replaceText)
+        found = self.currentTab.replaceAll(text, replaceText, self.getFindFlags())
         self.setSearchEditColor(found)
 
     def setSearchEditColor(self, found):

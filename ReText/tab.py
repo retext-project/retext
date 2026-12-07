@@ -460,11 +460,10 @@ class ReTextTab(QSplitter):
             return self.find(text, flags, replaceText, True)
         return False
 
-    def replaceAll(self, text, replaceText):
+    def replaceAll(self, text, replaceText, flags=QTextDocument.FindFlag(0)):
         cursor = self.editBox.textCursor()
         cursor.beginEditBlock()
         cursor.movePosition(QTextCursor.MoveOperation.Start)
-        flags = QTextDocument.FindFlag(0)
         cursor = lastCursor = self.editBox.document().find(text, cursor, flags)
         while not cursor.isNull():
             cursor.insertText(replaceText)

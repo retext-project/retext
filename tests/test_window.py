@@ -451,6 +451,23 @@ class TestWindow(unittest.TestCase):
         with suppress(PermissionError):
             os.remove(fileName)
 
+    def test_replaceAll(self):
+        window = ReTextWindow()
+        window.createNew('Foo foo FOO')
+        window.searchEdit.setText('foo')
+        window.replaceEdit.setText('bar')
+        window.replaceAll()
+        self.assertEqual(window.currentTab.editBox.toPlainText(), 'bar bar bar')
+
+    def test_replaceAllCaseSensitively(self):
+        window = ReTextWindow()
+        window.createNew('Foo foo FOO')
+        window.searchEdit.setText('foo')
+        window.replaceEdit.setText('bar')
+        window.csBox.setChecked(True)
+        window.replaceAll()
+        self.assertEqual(window.currentTab.editBox.toPlainText(), 'Foo bar FOO')
+
     def test_cssFileNextToDocumentIsDetected(self):
         originalCwd = os.getcwd()
         with tempfile.TemporaryDirectory() as directory:
