@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=62.4"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,11 +8,10 @@ version = "8.1.0"
 description = "Simple editor for Markdown and reStructuredText"
 readme = "README.md"
 authors = [{ name = "Dmitry Shachnev", email = "mitya57@gmail.com" }]
-license = { text = "GPL-2.0-or-later" }
+license = "GPL-2.0-or-later"
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Environment :: X11 Applications :: Qt",
-  "License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)",
   "Programming Language :: Python :: 3 :: Only",
   "Topic :: Text Editors",
   "Topic :: Text Processing :: Markup",
