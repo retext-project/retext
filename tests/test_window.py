@@ -23,6 +23,7 @@ import tempfile
 import unittest
 import warnings
 from contextlib import suppress
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import markups
@@ -437,6 +438,38 @@ class TestWindow(unittest.TestCase):
 
         self.window.actionCopyFilePath.trigger()
         self.assertEqual(app.clipboard().text(), self.window.currentTab.fileName)
+
+    @patch('locale.getpreferredencoding', return_value='cp1252')
+    @patch('ReText.tab.QMessageBox.warning')
+    def test_fileEncodingWithoutDetection(self, warning, preferredEncoding):
+        self.globalSettingsMock.detectEncoding = False
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        path = Path(directory.name) / 'document.md'
+        window = ReTextWindow()
+        for encoding, content in (('utf-8', '2 × 3'), ('utf-8', '“quote”'),
+                                  ('utf-8-sig', '×'), ('cp1252', '“quote”')):
+            with self.subTest(encoding=encoding, content=content):
+                path.write_bytes(content.encode(encoding))
+                window.openFileWrapper(str(path))
+                warning.assert_not_called()
+                self.assertEqual(window.currentTab.editBox.toPlainText(), content)
+                window.currentTab.editBox.setPlainText(content + '!')
+                self.assertTrue(window.saveFile())
+                self.assertEqual(path.read_bytes(), (content + '!').encode(encoding))
+                window.closeTab(0)
+
+    @patch('locale.getpreferredencoding', return_value='cp1252')
+    def test_newFileUsesUtf8UnlessConfigured(self, preferredEncoding):
+        window = ReTextWindow()
+        window.createNew('2 × 3')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'document.md'
+            for default, encoding in (('', 'utf-8'), ('cp1252', 'cp1252')):
+                self.globalSettingsMock.defaultCodec = default
+                self.assertTrue(window.currentTab.writeTextToFile(str(path)))
+                self.assertEqual(path.read_bytes(), '2 × 3'.encode(encoding))
 
     def test_doesNotTweakSpecialCharacters(self):
         fileName = tempfile.mkstemp(suffix='.mkd')[1]
