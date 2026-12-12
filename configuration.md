@@ -10,7 +10,7 @@ option name                    | type      | description
 -----------                    | ----      | -----------
 `appStyleSheet`                | file path | file containing a [Qt stylesheet file]
 `autoSave`                     | boolean   | whether to automatically save documents (default: false)
-`defaultCodec`                 | string    | name of encoding to use by default (default: use system encoding)
+`defaultCodec`                 | string    | default encoding for opening and saving files (default: UTF-8, with a system encoding fallback when reading non-UTF-8 files)
 `defaultMarkup`                | string    | name of markup to use for unknown files
 `defaultPreviewState`          | string    | mode for new tabs: `editor`, `normal-preview` or `live-preview` (default: `editor`)
 `detectEncoding`               | boolean   | whether to automatically detect files encoding; needs chardet package (default: true)

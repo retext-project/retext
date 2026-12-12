@@ -19,6 +19,7 @@
 import locale
 import os
 import time
+from codecs import BOM_UTF8
 from os.path import dirname, exists, isdir, isfile, splitext
 
 from markups import find_markup_class_by_name, get_markup_for_file_name
@@ -332,6 +333,22 @@ class ReTextTab(QSplitter):
                 return 'utf-8'
             return result['encoding']
 
+    def _decodeText(self, data, encoding):
+        if encoding is None and globalSettings.detectEncoding:
+            encoding = self.detectEncoding(data[:2048])
+        encoding = encoding or globalSettings.defaultCodec
+        if encoding:
+            return data.decode(encoding), encoding
+        if data.startswith(BOM_UTF8):
+            return data.decode('utf-8-sig'), 'utf-8-sig'
+
+        # A single-byte system encoding may silently misread valid UTF-8.
+        try:
+            return data.decode('utf-8'), 'utf-8'
+        except UnicodeDecodeError:
+            encoding = locale.getpreferredencoding(False)
+        return data.decode(encoding), encoding
+
     def readTextFromFile(self, fileName=None, encoding=None):
         previousFileName = self._fileName
         fileName = fileName or self._fileName
@@ -343,23 +360,16 @@ class ReTextTab(QSplitter):
             QMessageBox.warning(self, '', str(ex))
             return
 
-        # Only try to detect encoding if it is not specified
-        if encoding is None and globalSettings.detectEncoding:
-            encoding = self.detectEncoding(data[:2048])
-        encoding = encoding or globalSettings.defaultCodec or None
-
         try:
-            text = data.decode(encoding or locale.getpreferredencoding(False))
+            text, encoding = self._decodeText(data, encoding)
         except (UnicodeDecodeError, LookupError) as ex:
             self.forceDisableAutoSave = True
             QMessageBox.warning(self, '', str(ex))
             self.fileNameChanged.emit()
             return
 
-        if encoding:
-            # If encoding is specified or detected, we should save the file with
-            # the same encoding
-            self.editBox.document().setProperty("encoding", encoding)
+        # Save with the same encoding that was used to read the file.
+        self.editBox.document().setProperty("encoding", encoding)
 
         self._fileName = fileName
         if previousFileName != self._fileName:
@@ -389,9 +399,9 @@ class ReTextTab(QSplitter):
 
         fileName = fileName or self._fileName
         encoding = self.editBox.document().property("encoding")
-        encoding = encoding or globalSettings.defaultCodec or None
+        encoding = encoding or globalSettings.defaultCodec or 'utf-8'
         try:
-            data = text.encode(encoding or locale.getpreferredencoding(False))
+            data = text.encode(encoding)
         except (UnicodeEncodeError, LookupError) as ex:
             QMessageBox.warning(self, '', str(ex))
             return False
