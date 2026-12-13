@@ -107,6 +107,9 @@ def _determineRoomInCell(row, edge, edgeIndex, shrinking, startposition=0):
             else:
                 # start expanding the cell if only the space for a right-align marker is left
                 room = max(0, cellwidth - 1)
+        elif shrinking and 0 < clearance < cellwidth:
+            # Keep one existing space between the content and the column edge.
+            room = clearance - 1
         else:
             room = clearance
     else:

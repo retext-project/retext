@@ -356,6 +356,52 @@ class TestOrderedListMode(unittest.TestCase):
         QTest.keyClicks(editor, 'World')
         self.assertEqual(editor.document().toPlainText(), '1. Hello\n1. World')
 
+class TestTableEditing(unittest.TestCase):
+    def getActiveMarkupClass(self):
+        return self.markupClass
+
+    def deleteFromTable(self, markupClass, table, text):
+        self.p = self
+        self.markupClass = markupClass
+        editor = ReTextEdit(self)
+        editor.setPlainText(table)
+        editor.enableTableMode(True)
+        editor.setTextCursor(editor.document().find(text))
+        QTest.keyClick(editor, Qt.Key.Key_Backspace)
+        return editor
+
+    def test_shrinkMarkdownColumnPreservesPadding(self):
+        before = (
+            'foo  | bar  | baz\n'
+            '---- | ---- | ----\n'
+            'test | test | test')
+        editor = self.deleteFromTable(MarkdownMarkup, before, 'test')
+
+        expected = (
+            'foo | bar  | baz\n'
+            '--- | ---- | ----\n'
+            '    | test | test')
+        self.assertEqual(editor.toPlainText(), expected)
+        self.assertEqual(editor.textCursor().positionInBlock(), 0)
+
+    def test_shrinkGridColumnPreservesPadding(self):
+        before = (
+            '  +------+------------+-----+\n'
+            '  | Name | heading 2  | End |\n'
+            '  +======+============+=====+\n'
+            '  | item | line 1     | 200 |\n'
+            '  +------+------------+-----+')
+        editor = self.deleteFromTable(ReStructuredTextMarkup, before, ' 1')
+
+        expected = (
+            '  +------+-----------+-----+\n'
+            '  | Name | heading 2 | End |\n'
+            '  +======+===========+=====+\n'
+            '  | item | line      | 200 |\n'
+            '  +------+-----------+-----+')
+        self.assertEqual(editor.toPlainText(), expected)
+        self.assertEqual(editor.textCursor().position(), expected.index('line') + len('line'))
+
 class TestMoveLine(unittest.TestCase):
     def setUp(self):
         self.p = self
