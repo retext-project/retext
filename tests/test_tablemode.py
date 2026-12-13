@@ -479,20 +479,17 @@ class TestTableMode(unittest.TestCase):
         self.checkDetermineEditLists(separatorChars, before, edit, after, True)
         self.checkDetermineEditLists(separatorChars, before, edit, after, False)
 
-        # Shrink current cell fully, grow next cell a partially
+        # Shrink the first cell fully but keep the last space after x in the next column
         separatorChars = '  '
         before  = ['| aabb|    |',
                    '|xxxxxx|x  |']
 
         edit = (0, '  dddd')
 
-        after   = ['| |      |',
-                   '|xxxxxx|x|']
+        after   = ['| |       |',
+                   '|xxxxxx|x |']
 
-        # Grid tables retain the last space after x in the second cell.
-        gridAfter = ['| |       |',
-                     '|xxxxxx|x |']
-        self.checkDetermineEditLists(separatorChars, before, edit, gridAfter, True)
+        self.checkDetermineEditLists(separatorChars, before, edit, after, True)
         self.checkDetermineEditLists(separatorChars, before, edit, after, False)
 
         # Shrink current cell fully, do not change next cell

@@ -83,7 +83,7 @@ def _sortaUndoEdit(rows, editedlineindex, offset, editsize):
 def _getEdgeIndex(text, edge):
     return text[:edge].count('|')
 
-def _determineRoomInCell(row, edge, edgeIndex, shrinking, startposition=0, keepPadding=False):
+def _determineRoomInCell(row, edge, edgeIndex, shrinking, startposition=0):
 
     if len(row.text) > edge and row.text[edge] == '|' and \
        (not edgeIndex or _getEdgeIndex(row.text, edge) == edgeIndex):
@@ -107,8 +107,8 @@ def _determineRoomInCell(row, edge, edgeIndex, shrinking, startposition=0, keepP
             else:
                 # start expanding the cell if only the space for a right-align marker is left
                 room = max(0, cellwidth - 1)
-        elif keepPadding and 0 < clearance < cellwidth:
-            # Leave one existing space between the content and the grid border.
+        elif shrinking and 0 < clearance < cellwidth:
+            # Keep one existing space between the content and the column edge.
             room = clearance - 1
         else:
             room = clearance
@@ -160,7 +160,7 @@ def _determineNextEdge(rows, rowShifts, offset):
 
 # Return a list of edits to be made in other lines to adapt the table lines to
 # a single edit in the edited line.
-def _determineEditLists(rows, editedlineindex, offset, editsize, isGridTable):
+def _determineEditLists(rows, editedlineindex, offset, editsize, alignWithAnyEdge):
 
     # rowShift represents how much the characters on a line will shift as a
     # result of the already collected edits to be made.
@@ -176,16 +176,15 @@ def _determineEditLists(rows, editedlineindex, offset, editsize, isGridTable):
 
     while currentedge:
 
-        if isGridTable:
-            # Grid cells can span columns, so align edges by position alone.
+        if alignWithAnyEdge:
+            # Ignore what column the edge belongs to
             currentedgeindex = None
 
         if editsize < 0:
             # How much an edge shifts to the left depends on how much room
             # there is in the cells on any row that shares this edge.
             leastLeftShift = min(
-                -rowShift + _determineRoomInCell(row, currentedge, currentedgeindex, True,
-                                                 keepPadding=isGridTable)
+                -rowShift + _determineRoomInCell(row, currentedge, currentedgeindex, True)
                 for row, rowShift in zip(rows, rowShifts)
             )
 
@@ -239,12 +238,16 @@ def _performEdits(cursor, rows, editLists, linewithoffset, offset):
 def adjustTableToChanges(doc, pos, editsize, markupClass):
     if markupClass in (MarkdownMarkup, ReStructuredTextMarkup):
 
+        # This is needed because in ReSt cells can span multiple columns
+        # and we can therefore not determine which edges in other rows
+        # are supposed to be aligned with the edges in the edited row.
+        alignWithAnyEdge = (markupClass == ReStructuredTextMarkup)
+
         rows, editedlineindex, offset = _getTableLines(doc, pos, markupClass)
 
         _sortaUndoEdit(rows, editedlineindex, offset, editsize)
 
-        editLists = _determineEditLists(rows, editedlineindex, offset, editsize,
-                                        isGridTable=(markupClass == ReStructuredTextMarkup))
+        editLists = _determineEditLists(rows, editedlineindex, offset, editsize, alignWithAnyEdge)
 
         cursor = QTextCursor(doc)
         _performEdits(cursor, rows, editLists, editedlineindex, editsize)
