@@ -489,7 +489,10 @@ class TestTableMode(unittest.TestCase):
         after   = ['| |      |',
                    '|xxxxxx|x|']
 
-        self.checkDetermineEditLists(separatorChars, before, edit, after, True)
+        # Grid tables retain the last space after x in the second cell.
+        gridAfter = ['| |       |',
+                     '|xxxxxx|x |']
+        self.checkDetermineEditLists(separatorChars, before, edit, gridAfter, True)
         self.checkDetermineEditLists(separatorChars, before, edit, after, False)
 
         # Shrink current cell fully, do not change next cell

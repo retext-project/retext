@@ -356,6 +356,32 @@ class TestOrderedListMode(unittest.TestCase):
         QTest.keyClicks(editor, 'World')
         self.assertEqual(editor.document().toPlainText(), '1. Hello\n1. World')
 
+class TestTableEditing(unittest.TestCase):
+    def getActiveMarkupClass(self):
+        return ReStructuredTextMarkup
+
+    def test_shrinkGridColumnPreservesPadding(self):
+        self.p = self
+        editor = ReTextEdit(self)
+        editor.setPlainText(
+            '  +------+------------+-----+\n'
+            '  | Name | heading 2  | End |\n'
+            '  +======+============+=====+\n'
+            '  | item | line 1     | 200 |\n'
+            '  +------+------------+-----+')
+        editor.enableTableMode(True)
+        editor.setTextCursor(editor.document().find(' 1'))
+        QTest.keyClick(editor, Qt.Key.Key_Backspace)
+
+        expected = (
+            '  +------+-----------+-----+\n'
+            '  | Name | heading 2 | End |\n'
+            '  +======+===========+=====+\n'
+            '  | item | line      | 200 |\n'
+            '  +------+-----------+-----+')
+        self.assertEqual(editor.toPlainText(), expected)
+        self.assertEqual(editor.textCursor().position(), expected.index('line') + len('line'))
+
 class TestMoveLine(unittest.TestCase):
     def setUp(self):
         self.p = self
