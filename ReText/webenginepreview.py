@@ -16,7 +16,9 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from PyQt6.QtCore import QEvent, Qt
+from pathlib import Path
+
+from PyQt6.QtCore import QEvent, Qt, QUrl
 from PyQt6.QtGui import (
     QColor,
     QCursor,
@@ -28,9 +30,11 @@ from PyQt6.QtGui import (
 )
 from PyQt6.QtWebEngineCore import (
     QWebEnginePage,
+    QWebEngineScript,
     QWebEngineSettings,
     QWebEngineUrlRequestInfo,
     QWebEngineUrlRequestInterceptor,
+    QWebEngineUrlScheme,
 )
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import QApplication, QLabel
@@ -38,6 +42,30 @@ from PyQt6.QtWidgets import QApplication, QLabel
 from ReText import globalCache, globalSettings
 from ReText.editor import getColor
 from ReText.syncscroll import SyncScroll
+
+
+# A non-local page URL, so that remote images load; local files are reached
+# via <base>. Must be registered before QApplication is created.
+PREVIEW_SCHEME = 'retext-preview'
+
+_previewScheme = QWebEngineUrlScheme(PREVIEW_SCHEME.encode())
+_previewScheme.setSyntax(QWebEngineUrlScheme.Syntax.Path)
+_previewScheme.setFlags(QWebEngineUrlScheme.Flag.LocalAccessAllowed)
+QWebEngineUrlScheme.registerScheme(_previewScheme)
+
+# With <base>, anchor links would navigate away from the page; scroll instead.
+SCROLL_TO_ANCHOR_SCRIPT = '''
+document.addEventListener("click", function (event) {
+    var link = event.target.closest("a[href]");
+    if (!link || !link.hash || link.href.split("#")[0] !== document.baseURI.split("#")[0])
+        return;
+    var target = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    if (target) {
+        target.scrollIntoView();
+        event.preventDefault();
+    }
+});
+'''
 
 
 class ReTextWebEngineUrlRequestInterceptor(QWebEngineUrlRequestInterceptor):
@@ -89,6 +117,11 @@ class ReTextWebEnginePage(QWebEnginePage):
         self.tab = tab
         self.interceptor = ReTextWebEngineUrlRequestInterceptor(self)
         self.setUrlRequestInterceptor(self.interceptor)
+        script = QWebEngineScript()
+        script.setSourceCode(SCROLL_TO_ANCHOR_SCRIPT)
+        script.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+        script.setWorldId(QWebEngineScript.ScriptWorldId.ApplicationWorld)
+        self.scripts().insert(script)
         self.urlPopup = UrlPopup(self.tab.p)
         self.linkHovered.connect(self.urlPopup.pop)
 
@@ -165,7 +198,6 @@ class ReTextWebEnginePreview(QWebEngineView):
 
         settings = self.settings()
         settings.setDefaultTextEncoding('utf-8')
-        settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessRemoteUrls, True)
         # QGuiApplication.instance().styleHints().colorScheme() does not seem to
         # work properly on KDE Plasma, so let's re-use the same approach as our
         # editor uses.
@@ -194,10 +226,15 @@ class ReTextWebEnginePreview(QWebEngineView):
         settings.setFontSize(QWebEngineSettings.FontSize.DefaultFontSize, pixelSize)
         settings.setFontSize(QWebEngineSettings.FontSize.DefaultFixedFontSize, pixelSize)
 
-    def setHtml(self, html, baseUrl):
+    def setHtml(self, html, fileName):
+        # as_uri() percent-encodes everything that would need escaping in HTML
+        baseUrl = Path(fileName).as_uri()
+        html = html.replace('<head>', f'<head>\n<base href="{baseUrl}">', 1)
+        pageUrl = QUrl(baseUrl)
+        pageUrl.setScheme(PREVIEW_SCHEME)
         # A hack to prevent WebEngine from stealing the focus
         self.setEnabled(False)
-        super().setHtml(html, baseUrl)
+        super().setHtml(html, pageUrl)
         self.setEnabled(True)
 
     def _handleWheelEvent(self, event):

@@ -30,11 +30,12 @@ can be disabled by setting an environment variable:
 
 import os
 import sys
+import tempfile
 import unittest
 import warnings
 from unittest.mock import MagicMock, patch
 
-from PyQt6.QtCore import Qt, QUrl, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QWidget
 
@@ -107,7 +108,7 @@ class WebEnginePreviewSyncScrollTeardownTest(unittest.TestCase):
 
     def test_disconnectStopsStabilityTimerToAvoidCrashAfterDeletion(self):
         preview = self.createPreview()
-        preview.setHtml('<p>Hello</p>', QUrl())
+        preview.setHtml('<p>Hello</p>', tempfile.gettempdir())
         self.waitForStabilityTimerToStart(preview)
 
         preview.disconnectExternalSignals()
@@ -127,7 +128,7 @@ class WebEnginePreviewSyncScrollTeardownTest(unittest.TestCase):
         # disconnectExternalSignals(), so stopping the timer there is not
         # enough: the timer must be destroyed together with the page.
         preview = self.createPreview()
-        preview.setHtml('<p>Hello</p>', QUrl())
+        preview.setHtml('<p>Hello</p>', tempfile.gettempdir())
         self.waitForStabilityTimerToStart(preview)
 
         # Keep SyncScroll alive on the Python side, as a lingering
@@ -198,7 +199,7 @@ class GetPositionMapMissingBodyTest(unittest.TestCase):
         self.fail('runJavaScript callback did not fire')
 
     def test_getPositionMapWithoutBodyDoesNotThrow(self):
-        self.preview.setHtml('<p data-posmap="1">Hello</p>', QUrl.fromLocalFile('/tmp/'))
+        self.preview.setHtml('<p data-posmap="1">Hello</p>', tempfile.gettempdir())
         for _ in range(50):
             app.processEvents()
             QTest.qWait(10)

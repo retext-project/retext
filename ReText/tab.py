@@ -24,7 +24,7 @@ from os.path import dirname, exists, isdir, isfile, splitext
 
 from markups import find_markup_class_by_name, get_markup_for_file_name
 from markups.common import MODULE_HOME_PAGE
-from PyQt6.QtCore import QDir, QFile, QFileInfo, QPoint, Qt, QTimer, QUrl, pyqtSignal
+from PyQt6.QtCore import QDir, QFile, QFileInfo, QPoint, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QTextCursor, QTextDocument
 from PyQt6.QtWidgets import QMessageBox, QSplitter, QTextEdit
 
@@ -268,13 +268,8 @@ class ReTextTab(QSplitter):
             self.previewBox.updateScrollPosition(scrollbar.minimum(),
                                                  scrollbar.maximum())
         else:
-            # Always provide a baseUrl otherwise QWebView will
-            # refuse to show images or other external objects
-            if self._fileName:
-                baseUrl = QUrl.fromLocalFile(self._fileName)
-            else:
-                baseUrl = QUrl.fromLocalFile(QDir.currentPath())
-            self.previewBox.setHtml(html, baseUrl)
+            # Always provide a file name, it is the base for images and links
+            self.previewBox.setHtml(html, self._fileName or QDir.currentPath())
 
         if self.previewOutdated:
             self.triggerPreviewUpdate()
