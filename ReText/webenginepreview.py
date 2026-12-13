@@ -43,7 +43,6 @@ from ReText import globalCache, globalSettings
 from ReText.editor import getColor
 from ReText.syncscroll import SyncScroll
 
-
 # A non-local page URL, so that remote images load; local files are reached
 # via <base>. Must be registered before QApplication is created.
 PREVIEW_SCHEME = 'retext-preview'
