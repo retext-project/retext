@@ -370,7 +370,10 @@ class ReTextEdit(QTextEdit):
             documentIndentMore(self.document(), cursor)
         elif key == Qt.Key.Key_Backtab:
             documentIndentLess(self.document(), cursor)
-        elif key == Qt.Key.Key_Return:
+        elif key == Qt.Key.Key_Return or (
+            key == Qt.Key.Key_Enter and self.tableModeEnabled
+            and self.tab.getActiveMarkupClass() == ReStructuredTextMarkup
+        ):
             markupClass = self.tab.getActiveMarkupClass()
             if modifiers & Qt.KeyboardModifier.ControlModifier:
                 cursor.insertText('\n')

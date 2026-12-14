@@ -360,12 +360,16 @@ class TestTableEditing(unittest.TestCase):
     def getActiveMarkupClass(self):
         return self.markupClass
 
-    def deleteFromTable(self, markupClass, table, text):
+    def tableEditor(self, markupClass, table):
         self.p = self
         self.markupClass = markupClass
         editor = ReTextEdit(self)
         editor.setPlainText(table)
         editor.enableTableMode(True)
+        return editor
+
+    def deleteFromTable(self, markupClass, table, text):
+        editor = self.tableEditor(markupClass, table)
         editor.setTextCursor(editor.document().find(text))
         QTest.keyClick(editor, Qt.Key.Key_Backspace)
         return editor
@@ -401,6 +405,73 @@ class TestTableEditing(unittest.TestCase):
             '  +------+-----------+-----+')
         self.assertEqual(editor.toPlainText(), expected)
         self.assertEqual(editor.textCursor().position(), expected.index('line') + len('line'))
+
+    def pressReturn(self, editor, after, key=Qt.Key.Key_Return, modifiers=Qt.KeyboardModifier.NoModifier):
+        cursor = editor.document().find(after)
+        cursor.clearSelection()
+        editor.setTextCursor(cursor)
+        QTest.keyClick(editor, key, modifiers)
+
+    def test_returnSplitsOnlyCurrentGridCell(self):
+        before = (
+            '+----------+--------+--------+\n'
+            '| .. key:: | line 1 |        |\n'
+            '|    :arg: | line 2 | keep   |\n'
+            '|    :val: | line 3 |        |\n'
+            '+----------+--------+--------+\n'
+            '| next     | row    | 200    |\n'
+            '+----------+--------+--------+')
+        for prefix, suffix in [('li', 'ne 1'), ('line 1', '')]:
+            with self.subTest(prefix=prefix):
+                editor = self.tableEditor(ReStructuredTextMarkup, before)
+                self.pressReturn(editor, prefix)
+
+                expected = (
+                    '+----------+--------+--------+\n'
+                    f'| .. key:: | {prefix:6} |        |\n'
+                    f'|    :arg: | {suffix:6} | keep   |\n'
+                    '|    :val: | line 2 |        |\n'
+                    '|          | line 3 |        |\n'
+                    '+----------+--------+--------+\n'
+                    '| next     | row    | 200    |\n'
+                    '+----------+--------+--------+')
+                self.assertEqual(editor.toPlainText(), expected)
+                self.assertEqual(editor.textCursor().blockNumber(), 2)
+                self.assertEqual(editor.textCursor().positionInBlock(), 13)
+                editor.undo()
+                self.assertEqual(editor.toPlainText(), before)
+
+    def test_returnReusesBlankGridCellLine(self):
+        before = (
+            '  +-----+------+\n'
+            '  | a+b | a\U0001d11ebc |\n'
+            '  | \U0001d11e   |      |\n'
+            '  +=====+======+')
+        editor = self.tableEditor(ReStructuredTextMarkup, before)
+        self.pressReturn(editor, 'a\U0001d11e', Qt.Key.Key_Enter)
+
+        expected = (
+            '  +-----+------+\n'
+            '  | a+b | a\U0001d11e   |\n'
+            '  | \U0001d11e   | bc   |\n'
+            '  +=====+======+')
+        self.assertEqual(editor.toPlainText(), expected)
+        self.assertEqual(editor.textCursor().position(), editor.document().find('bc').selectionStart())
+
+    def test_returnAddsMarkdownRow(self):
+        editor = self.tableEditor(MarkdownMarkup, '| abc | def |\n| --- | --- |')
+        self.pressReturn(editor, 'ab')
+        self.assertEqual(editor.toPlainText(), '| abc | def |\n|     |     |\n| --- | --- |')
+
+    def test_shiftReturnAddsGridRow(self):
+        editor = self.tableEditor(ReStructuredTextMarkup, '| abc | def |\n+-----+-----+')
+        self.pressReturn(editor, 'ab', modifiers=Qt.KeyboardModifier.ShiftModifier)
+        expected = (
+            '| abc | def |\n'
+            '+-----+-----+\n'
+            '|     |     |\n'
+            '+-----+-----+')
+        self.assertEqual(editor.toPlainText(), expected)
 
 class TestMoveLine(unittest.TestCase):
     def setUp(self):
