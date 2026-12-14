@@ -45,6 +45,10 @@ packageDir = abspath(dirname(__file__))
 def getBundledIcon(iconName):
     return join(packageDir, 'icons', iconName + '.png')
 
+def QString_length(text):
+    # Qt counts UTF-16 code units, so characters outside the BMP take two positions.
+    return sum(2 if ord(char) > 65535 else 1 for char in text)
+
 
 configOptions = {
     'appStyleSheet': '',

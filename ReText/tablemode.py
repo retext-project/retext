@@ -21,6 +21,8 @@ import sys
 from markups import MarkdownMarkup, ReStructuredTextMarkup
 from PyQt6.QtGui import QTextCursor
 
+from ReText import QString_length
+
 LARGER_THAN_ANYTHING = sys.maxsize
 
 class Row:
@@ -291,7 +293,7 @@ def _splitGridCell(cursor, line, indent):
     cursor.setPosition(block.position() - 1, QTextCursor.MoveMode.KeepAnchor)
     cursor.insertText('\n'.join(lines))
     nextLine = cursor.document().findBlock(first).next()
-    column = len(lines[1][:start + padding].encode('utf-16-le')) // 2
+    column = QString_length(lines[1][:start + padding])
     cursor.setPosition(nextLine.position() + column)
     return True
 

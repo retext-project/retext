@@ -459,12 +459,24 @@ class TestTableEditing(unittest.TestCase):
         self.assertEqual(editor.textCursor().position(), editor.document().find('bc').selectionStart())
 
     def test_returnAddsMarkdownRow(self):
-        editor = self.tableEditor(MarkdownMarkup, '| abc | def |\n| --- | --- |')
-        self.pressReturn(editor, 'ab')
-        self.assertEqual(editor.toPlainText(), '| abc | def |\n|     |     |\n| --- | --- |')
+        before = (
+            '| abc | def |\n'
+            '| --- | --- |')
+        expected = (
+            '| abc | def |\n'
+            '|     |     |\n'
+            '| --- | --- |')
+        for key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            with self.subTest(key=key):
+                editor = self.tableEditor(MarkdownMarkup, before)
+                self.pressReturn(editor, 'ab', key)
+                self.assertEqual(editor.toPlainText(), expected)
 
     def test_shiftReturnAddsGridRow(self):
-        editor = self.tableEditor(ReStructuredTextMarkup, '| abc | def |\n+-----+-----+')
+        before = (
+            '| abc | def |\n'
+            '+-----+-----+')
+        editor = self.tableEditor(ReStructuredTextMarkup, before)
         self.pressReturn(editor, 'ab', modifiers=Qt.KeyboardModifier.ShiftModifier)
         expected = (
             '| abc | def |\n'
