@@ -21,6 +21,8 @@ import sys
 from markups import MarkdownMarkup, ReStructuredTextMarkup
 from PyQt6.QtGui import QTextCursor
 
+from ReText import QString_length
+
 LARGER_THAN_ANYTHING = sys.maxsize
 
 class Row:
@@ -252,18 +254,61 @@ def adjustTableToChanges(doc, pos, editsize, markupClass):
         cursor = QTextCursor(doc)
         _performEdits(cursor, rows, editLists, editedlineindex, editsize)
 
+def _splitGridCell(cursor, line, indent):
+    # Use the grid separator to distinguish cell edges from literal pipes.
+    lines = [line]
+    block = cursor.block().next()
+    while (text := block.text()).startswith(indent + '|'):
+        lines.append(text)
+        block = block.next()
+    border = text.rstrip()
+    if not border.startswith((indent + '+-', indent + '+=')) or not border.endswith('+') or \
+       any(len(row.rstrip()) != len(border) for row in lines):
+        return False
+
+    blank = ''.join('|' if c == '|' and b == '+' else ' ' for c, b in zip(line, border))
+    # Qt counts UTF-16 code units, while the grid uses Python string indices.
+    cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock, QTextCursor.MoveMode.KeepAnchor)
+    offset = len(cursor.selectedText())
+    start = blank.rfind('|', 0, offset) + 1
+    end = blank.find('|', offset)
+    if not start or end <= start or any(row[start - 1] != '|' or row[end] != '|' for row in lines):
+        return False
+
+    # Carry just this cell down the row, reusing an empty last line if possible.
+    prefix = line[start:offset]
+    padding = len(prefix) - len(prefix.lstrip(' '))
+    carry = (' ' * padding + line[offset:end]).ljust(end - start)
+    lines[0] = line[:offset] + ' ' * (end - offset) + line[end:]
+    for i in range(1, len(lines)):
+        row = lines[i]
+        lines[i] = row[:start] + carry + row[end:]
+        carry = row[start:end]
+    if len(lines) == 1 or carry.strip(' '):
+        lines.append(indent + blank[len(indent):start] + carry + blank[end:])
+
+    # Replace the affected lines in one undoable edit.
+    first = cursor.position()
+    cursor.clearSelection()
+    cursor.setPosition(block.position() - 1, QTextCursor.MoveMode.KeepAnchor)
+    cursor.insertText('\n'.join(lines))
+    nextLine = cursor.document().findBlock(first).next()
+    column = QString_length(lines[1][:start + padding])
+    cursor.setPosition(nextLine.position() + column)
+    return True
+
 def handleReturn(cursor, markupClass, newRow):
     if markupClass not in (MarkdownMarkup, ReStructuredTextMarkup):
         return False
     positionInBlock = cursor.positionInBlock()
-    cursor.select(QTextCursor.SelectionType.BlockUnderCursor)
-    oldLine = cursor.selectedText().lstrip('\u2029')
+    oldLine = cursor.block().text()
+    indent = len(oldLine) - len(oldLine.lstrip(' \t'))
+    if (markupClass == ReStructuredTextMarkup and not newRow and not cursor.hasSelection()
+            and oldLine.startswith('|', indent) and _splitGridCell(cursor, oldLine, oldLine[:indent])):
+        return True
     if not ('| ' in oldLine or ' |' in oldLine):
         cursor.setPosition(cursor.block().position() + positionInBlock)
         return False
-    indent = 0
-    while oldLine[indent] in ' \t':
-        indent += 1
     indentChars, oldLine = oldLine[:indent], oldLine[indent:]
     newLine = ''.join('|' if c in '+|' else ' ' for c in oldLine).rstrip()
     cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock)

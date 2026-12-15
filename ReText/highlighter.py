@@ -20,6 +20,7 @@ from enum import IntFlag, auto
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont, QSyntaxHighlighter, QTextCharFormat
 
+from ReText import QString_length
 from ReText.editor import getColor
 
 reFencedCodeStart = re.compile(r'^(`{3,})(\w+)?\s*$')
@@ -86,12 +87,6 @@ def FG(colorName):
     def func(f):
         return f.setForeground(getColor(colorName))
     return Formatter([func])
-
-def QString_length(text):
-    # In QString, surrogate pairs are represented using multiple QChars,
-    # so the length of QString is not always equal to the number of graphemes
-    # in it (which is the case with Python strings).
-    return sum(2 if ord(char) > 65535 else 1 for char in text)
 
 
 class Markup(IntFlag):
