@@ -144,6 +144,7 @@ class ConfigDialog(QDialog):
                 (self.tr('Tabulation width'), 'tabWidth'),
                 (self.tr('Draw vertical line at column'), 'rightMargin'),
                 (self.tr('Enable soft wrap'), 'rightMarginWrap'),
+                (self.tr('Show cursor position'), 'showCursorPosition'),
                 (self.tr('Show document stats'), 'documentStatsEnabled'),
                 (self.tr('Ordered list mode'), 'orderedListMode'),
             )),

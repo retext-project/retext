@@ -809,6 +809,8 @@ class LineInfoArea(InfoArea):
             return rightSide - width, viewport.height() - height
 
     def getText(self):
+        if not globalSettings.showCursorPosition:
+            return
         template = '%d : %d'
         cursor = self.editor.textCursor()
         block = cursor.blockNumber() + 1

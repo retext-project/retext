@@ -37,6 +37,7 @@ option name                    | type      | description
 `savePreviewState`             | boolean   | whether to restore the preview state each of the last documents was closed in, falling back to `defaultPreviewState`; requires `openLastFilesOnStartup` (default: false)
 `saveWindowGeometry`           | boolean   | whether to restore window geometry from previous session (default: false)
 `scrollFactor`                 | float     | scrolling speed factor (default: 1.0)
+`showCursorPosition`           | boolean   | whether to show cursor line and position in the bottom right corner of the editor (default: true)
 `showDirectoryTree`            | boolean   | whether to show a directory tree on the left side of the window (default: false)
 `spellCheck`                   | boolean   | whether to enable spell checking
 `spellCheckLocale`             | string    | spell check locale to use, possibly comma-separated (examples: `pt_BR`, `ru,en_US`)

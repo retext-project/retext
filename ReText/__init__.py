@@ -80,6 +80,7 @@ configOptions = {
     'savePreviewState': False,
     'saveWindowGeometry': False,
     'scrollFactor': 1.0,
+    'showCursorPosition': True,
     'showDirectoryTree': False,
     'spellCheck': False,
     'spellCheckLocale': '',
