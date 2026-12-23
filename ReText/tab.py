@@ -430,6 +430,16 @@ class ReTextTab(QSplitter):
             newCursor = QTextCursor(block)
             self.editBox.setTextCursor(newCursor)
 
+    @staticmethod
+    def _isReplaceable(selectedText, text, replaceText, flags):
+        # Text which has just been replaced can still match if only the case
+        # was changed, but it is the turn of the next match then.
+        if replaceText is None or selectedText == replaceText:
+            return False
+        if not flags & QTextDocument.FindFlag.FindCaseSensitively:
+            selectedText, text = selectedText.casefold(), text.casefold()
+        return selectedText == text
+
     def find(self, text, flags, replaceText=None, wrap=False):
         if self.previewState == PreviewNormal and replaceText is None:
             return self.previewBox.findText(text, flags)
@@ -438,7 +448,7 @@ class ReTextTab(QSplitter):
             cursor.movePosition(QTextCursor.MoveOperation.End)
         elif wrap:
             cursor.movePosition(QTextCursor.MoveOperation.Start)
-        if replaceText is not None and cursor.selectedText() == text:
+        if self._isReplaceable(cursor.selectedText(), text, replaceText, flags):
             newCursor = cursor
         else:
             newCursor = self.editBox.document().find(text, cursor, flags)

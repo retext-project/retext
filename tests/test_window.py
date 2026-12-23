@@ -484,6 +484,28 @@ class TestWindow(unittest.TestCase):
         with suppress(PermissionError):
             os.remove(fileName)
 
+    def checkReplace(self, text, searchText, replaceText, *expected, caseSensitively=False):
+        window = ReTextWindow()
+        window.createNew(text)
+        editBox = window.currentTab.editBox
+        editBox.moveCursor(QTextCursor.MoveOperation.Start)
+        window.searchEdit.setText(searchText)
+        window.replaceEdit.setText(replaceText)
+        window.csBox.setChecked(caseSensitively)
+        window.actionFind.trigger()
+        for expectedText in expected:
+            window.actionReplace.trigger()
+            self.assertEqual(editBox.toPlainText(), expectedText)
+
+    def test_replace(self):
+        self.checkReplace('Foo foo FOO', 'foo', 'bar', 'bar foo FOO', 'bar bar FOO', 'bar bar bar')
+
+    def test_replaceCaseSensitively(self):
+        self.checkReplace('Foo foo FOO', 'foo', 'bar', 'Foo bar FOO', 'Foo bar FOO', caseSensitively=True)
+
+    def test_replaceWithOtherCase(self):
+        self.checkReplace('foo foo FOO', 'foo', 'Foo', 'Foo foo FOO', 'Foo Foo FOO', 'Foo Foo Foo')
+
     def test_replaceAll(self):
         window = ReTextWindow()
         window.createNew('Foo foo FOO')
