@@ -23,8 +23,7 @@ from PyQt6.QtGui import QFont, QSyntaxHighlighter, QTextCharFormat
 from ReText import QString_length
 from ReText.editor import getColor
 
-reFencedCodeStart = re.compile(r'^(`{3,})(\w+)?\s*$')
-reFencedCodeEnd = re.compile(r'^`{3,}\s*$')
+reFencedCode   = re.compile(r'^(`{3,}(?!.*`)|~{3,})')
 reHtmlTags     = re.compile('<[^<>@]*>')
 reHtmlSymbols  = re.compile(r'&#?\w+;')
 reHtmlStrings  = re.compile('"[^"<]*"(?=[^<]*>)')
@@ -152,13 +151,17 @@ class ReTextHighlighter(QSyntaxHighlighter):
     )
 
     def highlightBlock(self, text):
+        # The state of the lines inside a fenced code block is the length of the
+        # opening fence, negated if the fence consists of tildes.
+        fenceState = self.previousBlockState()
+
         # If inside fenced code block (not the fence line)
-        if self.docType == 'Markdown' and self.previousBlockState() == 1:
+        if self.docType == 'Markdown' and abs(fenceState) >= 3:
             fmt = QTextCharFormat()
             fmt.setFontItalic(True)
 
             # Check if this line closes fenced block
-            if reFencedCodeEnd.match(text):
+            if text.rstrip() == ('`' * fenceState if fenceState > 0 else '~' * -fenceState):
                 # Fence closes: highlight fence line in yellowgreen (codeSpans)
                 fmt.setForeground(getColor('codeSpans'))  # fence color yellowgreen
                 self.setFormat(0, len(text), fmt)
@@ -167,16 +170,17 @@ class ReTextHighlighter(QSyntaxHighlighter):
                 # Inside fenced code: highlight in orange (codeBlock)
                 fmt.setForeground(getColor('codeBlock'))  # code block content color orange
                 self.setFormat(0, len(text), fmt)
-                self.setCurrentBlockState(1)
+                self.setCurrentBlockState(fenceState)
             return
 
-        # If this line is a fence opening line (3+ backticks with optional lang)
-        if self.docType == 'Markdown' and reFencedCodeStart.match(text):
+        # If this line is a fence opening line (3+ backticks or tildes with optional lang)
+        if self.docType == 'Markdown' and (match := reFencedCode.match(text)):
             fmt = QTextCharFormat()
             fmt.setForeground(getColor('codeSpans'))  # fence color yellowgreen
             fmt.setFontItalic(True)
             self.setFormat(0, len(text), fmt)
-            self.setCurrentBlockState(1)
+            fence = match.group(1)
+            self.setCurrentBlockState(len(fence) if fence.startswith('`') else -len(fence))
             return
 
         # Otherwise, normal highlighting for text outside fenced blocks
