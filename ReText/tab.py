@@ -18,6 +18,7 @@
 
 import locale
 import os
+import re
 import time
 from codecs import BOM_UTF8
 from os.path import dirname, exists, isdir, isfile, splitext
@@ -363,8 +364,10 @@ class ReTextTab(QSplitter):
             self.fileNameChanged.emit()
             return
 
-        # Save with the same encoding that was used to read the file.
+        # Save with the same encoding and line endings that were used to read the file.
         self.editBox.document().setProperty("encoding", encoding)
+        lineEnding = re.search('\r?\n', text)
+        self.editBox.document().setProperty("lineEnding", lineEnding.group() if lineEnding else None)
 
         self._fileName = fileName
         if previousFileName != self._fileName:
@@ -390,7 +393,8 @@ class ReTextTab(QSplitter):
         # https://github.com/retext-project/retext/issues/216
         cursor = self.editBox.textCursor()
         cursor.select(QTextCursor.SelectionType.Document)
-        text = cursor.selectedText().replace('\u2029', '\n')
+        lineEnding = self.editBox.document().property("lineEnding") or '\n'
+        text = cursor.selectedText().replace('\u2029', lineEnding)
 
         fileName = fileName or self._fileName
         encoding = self.editBox.document().property("encoding")

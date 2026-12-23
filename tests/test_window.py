@@ -471,6 +471,22 @@ class TestWindow(unittest.TestCase):
                 self.assertTrue(window.currentTab.writeTextToFile(str(path)))
                 self.assertEqual(path.read_bytes(), '2 × 3'.encode(encoding))
 
+    def test_savingKeepsLineEndings(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.addCleanup(os.chdir, os.getcwd())
+        path = Path(directory.name) / 'document.md'
+        window = ReTextWindow()
+        for content in (b'one\ntwo\n', b'one\r\ntwo\r\n', b'one\r\n'):
+            with self.subTest(content=content):
+                path.write_bytes(content)
+                window.openFileWrapper(str(path))
+                window.currentTab.editBox.insertPlainText('zero\n')
+                self.assertTrue(window.saveFile())
+                lineEnding = b'\r\n' if b'\r' in content else b'\n'
+                self.assertEqual(path.read_bytes(), b'zero' + lineEnding + content)
+                window.closeTab(0)
+
     def test_doesNotTweakSpecialCharacters(self):
         fileName = tempfile.mkstemp(suffix='.mkd')[1]
         content = 'Non-breaking\u00a0space\n\nLine\u2028separator\n'
