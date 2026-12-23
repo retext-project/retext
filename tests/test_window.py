@@ -536,6 +536,19 @@ class TestWindow(unittest.TestCase):
                     ConfigDialog(window).applySettings()
                     self.assertEqual(path.read_text(), text.rstrip() + '\n')
 
+    def test_preferencesShowMarkdownExtensions(self):
+        patch('ReText.config.globalSettings', self.globalSettingsMock).start()
+        window = ReTextWindow()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'markdown-extensions.txt'
+            patch('ReText.config.MKD_EXTS_FILE', str(path)).start()
+            for newline in (b'\n', b'\r\n'):
+                with self.subTest(newline=newline):
+                    path.write_bytes(b'sane_lists' + newline + b'toc' + newline)
+                    dialog = ConfigDialog(window)
+                    self.assertEqual(dialog.configurators['markdownExtensions'].text(),
+                                     'sane_lists, toc')
+
     def test_autoSave(self):
         self.globalSettingsMock.autoSave = True
         window = ReTextWindow()
