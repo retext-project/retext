@@ -16,10 +16,11 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+import sys
 from textwrap import dedent
 from unittest import TestCase, skipIf
 
-from markdown import markdown
+from markdown import Markdown, markdown
 from markdown.extensions.codehilite import CodeHiliteExtension
 from markdown.extensions.fenced_code import FencedCodeExtension
 
@@ -122,6 +123,23 @@ class PosMapTest(TestCase):
         self.assertNotIn('posmapmarker', html)
         self.assertIn('<div class="codehilite">', html)
         self.assertIn('<p data-posmap="5">', html)
+
+    def checkManyConversions(self, codeExtensions):
+        text = "```python\nimport sys\n```"
+        expected = markdown(text, extensions=codeExtensions)
+        # Every update of the preview creates a new Markdown object, and all
+        # updates of a tab happen in the same process.
+        for _ in range(sys.getrecursionlimit()):
+            md = Markdown(extensions=[*codeExtensions, PosMapExtension()])
+        self.assertMultiLineEqual(md.convert(text), expected)
+
+    def test_manyConversions(self):
+        self.checkManyConversions([CodeHiliteExtension(), FencedCodeExtension()])
+
+    @skipIf(SuperFencesCodeExtension is None,
+            "pymdownx module is not available")
+    def test_manyConversionsSuperFences(self):
+        self.checkManyConversions([SuperFencesCodeExtension()])
 
     @skipIf(SuperFencesCodeExtension is None,
             "pymdownx module is not available")
