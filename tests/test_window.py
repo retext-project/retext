@@ -34,6 +34,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 import ReText
+from ReText.config import ConfigDialog
 from ReText.tab import PreviewDisabled, PreviewLive, PreviewNormal
 from ReText.window import MAX_REWATCH_ATTEMPTS, REWATCH_RETRY_INTERVAL, ReTextWindow
 
@@ -519,6 +520,21 @@ class TestWindow(unittest.TestCase):
                 window.closeTab(0)
             finally:
                 os.chdir(originalCwd)
+
+    def test_preferencesKeepMarkdownExtensions(self):
+        patch('ReText.config.globalSettings', self.globalSettingsMock).start()
+        window = ReTextWindow()
+        window.createNew('')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'markdown-extensions.txt'
+            patch('ReText.config.MKD_EXTS_FILE', str(path)).start()
+            for text in ('toc', 'toc\n', 'sane_lists\ntoc\n',
+                         'toc(permalink=True,baselevel=2)\nsane_lists\n',
+                         'sane_lists\ntoc(permalink=True, baselevel=2)\n'):
+                with self.subTest(text=text):
+                    path.write_text(text)
+                    ConfigDialog(window).applySettings()
+                    self.assertEqual(path.read_text(), text.rstrip() + '\n')
 
     def test_autoSave(self):
         self.globalSettingsMock.autoSave = True
