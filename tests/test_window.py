@@ -501,6 +501,22 @@ class TestWindow(unittest.TestCase):
         window.replaceAll()
         self.assertEqual(window.currentTab.editBox.toPlainText(), 'Foo bar FOO')
 
+    @patch('ReText.window.QFileDialog.getSaveFileName', return_value=('', ''))
+    def test_cancelledExportDoesNotWriteFile(self, getSaveFileNameMock):
+        originalCwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                os.chdir(directory)
+                window = ReTextWindow()
+                window.createNew('some text')
+                window.saveOdf()
+                window.saveFileHtml()
+                window.savePdf()
+                self.assertEqual(getSaveFileNameMock.call_count, 3)
+                self.assertEqual(os.listdir(directory), [])
+            finally:
+                os.chdir(originalCwd)
+
     def test_cssFileNextToDocumentIsDetected(self):
         originalCwd = os.getcwd()
         with tempfile.TemporaryDirectory() as directory:

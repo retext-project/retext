@@ -1104,6 +1104,8 @@ class ReTextWindow(QMainWindow):
         fileName = QFileDialog.getSaveFileName(self,
             self.tr("Export document to ODT"), self.currentTab.getBaseName() + ".odt",
             self.tr("OpenDocument text files (*.odt)"))[0]
+        if not fileName:
+            return
         if not QFileInfo(fileName).suffix():
             fileName += ".odt"
         writer = QTextDocumentWriter(fileName)
