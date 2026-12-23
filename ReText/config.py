@@ -14,6 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+import re
 import sys
 from os.path import join
 
@@ -40,6 +41,9 @@ from ReText import getBundledIcon, getSettingsFilePath, globalSettings
 from ReText.icontheme import get_icon_theme
 
 MKD_EXTS_FILE = join(CONFIGURATION_DIR, 'markdown-extensions.txt')
+
+# Commas inside parentheses separate the options of an extension
+reExtensionSeparator = re.compile(r',(?![^()]*\))')
 
 class FileDialogButton(QPushButton):
     def __init__(self, parent, fileName, label):
@@ -182,7 +186,7 @@ class ConfigDialog(QDialog):
                 index += 1
                 try:
                     extsFile = open(MKD_EXTS_FILE)
-                    value = extsFile.read().rstrip().replace(extsFile.newlines, ', ')
+                    value = extsFile.read().rstrip().replace('\n', ', ')
                     extsFile.close()
                 except Exception:
                     value = ''
@@ -274,7 +278,7 @@ class ConfigDialog(QDialog):
         setIconThemeFromSettings()
         try:
             extsFile = open(MKD_EXTS_FILE, 'w')
-            for ext in self.configurators['markdownExtensions'].text().split(','):
+            for ext in reExtensionSeparator.split(self.configurators['markdownExtensions'].text()):
                 if ext.strip():
                     extsFile.write(ext.strip() + '\n')
             extsFile.close()
