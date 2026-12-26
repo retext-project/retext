@@ -50,6 +50,7 @@ class PosmapAnchorInserter(HTMLParser):
     def __init__(self, html):
         super().__init__(convert_charrefs=False)
         self.html = html
+        self.endLine = None
         # getpos() returns (line, column), so remember where each line starts
         self.lineStarts = list(accumulate((len(line) + 1 for line in html.split('\n')), initial=0))
         self.stack = []  # (tag, posmap value or None)
@@ -66,7 +67,13 @@ class PosmapAnchorInserter(HTMLParser):
         return self.lineStarts[line - 1] + column
 
     def handle_starttag(self, tag, attrs):
-        self.stack.append((tag, dict(attrs).get('data-posmap')))
+        attrs = dict(attrs)
+        value = attrs.get('data-posmap')
+        if tag == 'pre' and 'data-posmap-eof' in attrs and value and value.isdecimal():
+            # An anchor inside code would add a zero-width space to copied text.
+            self.endLine = int(value)
+            value = None
+        self.stack.append((tag, value))
 
     def handle_startendtag(self, tag, attrs):
         # Self-closing syntax (<hr />): the element is complete right away
@@ -98,10 +105,12 @@ class PosmapAnchorInserter(HTMLParser):
         return ''.join(pieces)
 
 
-def insertPosmapAnchors(html):
+def insertPosmapAnchors(html, frame=None):
     parser = PosmapAnchorInserter(html)
     parser.feed(html)
     parser.close()
+    if frame is not None:
+        frame.endLine = parser.endLine
     return parser.result()
 
 
@@ -115,6 +124,7 @@ class PreviewFrameAdapter(QObject):
     def __init__(self, preview):
         super().__init__(preview)
         self.preview = preview
+        self.endLine = None
         preview.document().documentLayout().documentSizeChanged.connect(self.contentsSizeChanged)
 
     def scrollPosition(self):
@@ -140,6 +150,8 @@ class PreviewFrameAdapter(QObject):
                         result[int(m.group(1))] = layout.blockBoundingRect(block).bottom()
                 it += 1
             block = block.next()
+        if self.endLine is not None:
+            result[self.endLine] = layout.blockBoundingRect(doc.lastBlock()).bottom()
         if result:
             callback(result)
         else:
@@ -194,7 +206,7 @@ class ReTextPreview(QTextBrowser):
         if self.syncscroll is None:
             return super().setHtml(html)
         self.frameAdapter.loadStarted.emit()
-        super().setHtml(insertPosmapAnchors(html))
+        super().setHtml(insertPosmapAnchors(html, self.frameAdapter))
         self.frameAdapter.loadFinished.emit()
 
     def openInternal(self, link):

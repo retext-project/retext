@@ -45,9 +45,11 @@ class PosMapExtension(Extension):
             by them.
         """
         md.preprocessors.register(PosMapMarkPreprocessor(md), 'posmap_mark', 50)
+        # Run between fenced_code_block (25) and html_block (20).
+        md.preprocessors.register(PosMapFencePreprocessor(md), 'posmap_fences', 21)
         md.preprocessors.register(PosMapCleanPreprocessor(md), 'posmap_clean', 5)
         md.parser.blockprocessors.register(PosMapBlockProcessor(md.parser), 'posmap', 150)
-        md.treeprocessors.register(PosMapListEndProcessor(md), 'posmap_list_end', 25)
+        md.treeprocessors.register(PosMapEndProcessor(md), 'posmap_end', 25)
 
 
 # Monkey patch CodeHilite constructor to remove the posmap markers from
@@ -77,7 +79,7 @@ class PosMapMarkPreprocessor(Preprocessor):
     """ PosMapMarkPreprocessor - insert __posmapmarker__linenr entries at each empty line """
 
     def run(self, lines):
-        self.line_count = len(lines)
+        self.end_line = len(lines) - 1 if lines and not lines[-1] else len(lines)
         new_text = []
         for i, line in enumerate(lines):
             new_text.append(line)
@@ -99,6 +101,15 @@ class PosMapMarkPreprocessor(Preprocessor):
                 new_text.append('')
         return new_text
 
+
+class PosMapFencePreprocessor(Preprocessor):
+    """Remember where fenced code ends in the stash before literal HTML is added."""
+
+    def run(self, lines):
+        self.count = self.md.htmlStash.html_counter
+        return lines
+
+
 class PosMapCleanPreprocessor(Preprocessor):
     """ PosMapCleanPreprocessor - remove __posmapmarker__linenr entries that
         accidentally ended up in the htmlStash. This could have happened
@@ -107,6 +118,9 @@ class PosMapCleanPreprocessor(Preprocessor):
 
     def run(self, lines):
 
+        # CodeHilite can add more code blocks later, during tree processing.
+        first = self.md.preprocessors['posmap_fences'].count
+        self.literal_html = range(first, self.md.htmlStash.html_counter)
         for i in range(self.md.htmlStash.html_counter):
             block = self.md.htmlStash.rawHtmlBlocks[i]
             block = re.sub(POSMAP_MARKER_RE, '', block)
@@ -136,13 +150,44 @@ class PosMapBlockProcessor(BlockProcessor):
             last_child.set('data-posmap', line_nr)
 
 
-class PosMapListEndProcessor(Treeprocessor):
-    """Map the end of a list even when there is no following blank line."""
+class PosMapEndProcessor(Treeprocessor):
+    """Map final lists and code blocks without a following blank line."""
 
     def run(self, root):
-        if len(root) and root[-1].tag in ('ol', 'ul'):
-            line_count = self.md.preprocessors['posmap_mark'].line_count
-            root[-1].attrib.setdefault('data-posmap', str(line_count))
+        if len(root) == 0 or 'data-posmap' in root[-1].attrib:
+            return
+        last = root[-1]
+        end_line = str(self.md.preprocessors['posmap_mark'].end_line)
+        if last.tag in ('ol', 'ul'):
+            last.set('data-posmap', end_line)
+        elif last.tag == 'pre':
+            last.set('data-posmap', end_line)
+            last.set('data-posmap-eof', '')
+        elif last.tag == 'p' and last.text:
+            # Fenced and highlighted code is stashed as HTML. Leave literal
+            # HTML alone and annotate the existing pre, not its placeholder.
+            match = re.fullmatch(HTML_PLACEHOLDER_RE, last.text)
+            if not match:
+                return
+            index = int(match.group(1))
+            if index in self.md.preprocessors['posmap_clean'].literal_html:
+                return
+            blocks = self.md.htmlStash.rawHtmlBlocks
+            block = blocks[index]
+            # Pygments output from Markdown 3.0 and 3.1 has no inner <code>.
+            legacy_hilite = 'hilite' in self.md.treeprocessors and block.startswith(
+                '<div class="codehilite"><pre>')
+            # SuperFences 6 also omits <code> in its default highlight wrapper.
+            legacy_fence = (
+                index < self.md.preprocessors['posmap_fences'].count
+                and block.startswith('<div class="highlight"><pre>')
+                and any(type(ext).__module__ == 'pymdownx.superfences'
+                        for ext in self.md.registeredExtensions)
+            )
+            with_code = re.match(r'(?:<div\b[^>]*>\s*)?<pre\b', block) and '<code' in block
+            if legacy_hilite or legacy_fence or with_code:
+                marker = f'<pre data-posmap="{end_line}" data-posmap-eof=""'
+                blocks[index] = block.replace('<pre', marker, 1)
 
 
 def makeExtension(*args, **kwargs):

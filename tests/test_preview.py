@@ -24,6 +24,7 @@ from unittest.mock import MagicMock, patch
 
 from markdown import markdown
 from PyQt6.QtCore import QDir, QPoint, Qt, QUrl
+from PyQt6.QtGui import QTextCursor
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QTextEdit
 
@@ -248,15 +249,56 @@ class PreviewSyncScrollTest(unittest.TestCase):
         editorBar.setValue(0)
         self.assertLess(previewBar.value(), middle)
 
+    def test_codeEndPreservesLayoutAndCopy(self):
+        preview = self.createPreview()
+
+        def render(html):
+            preview.setHtml(html)
+            app.processEvents()
+            doc = preview.document()
+            preview.selectAll()
+            copied = preview.createMimeDataFromSelection().text()
+            cursor = preview.textCursor()
+            cursor.setPosition(2)
+            cursor.movePosition(QTextCursor.MoveOperation.End, QTextCursor.MoveMode.KeepAnchor)
+            preview.setTextCursor(cursor)
+            suffix = preview.createMimeDataFromSelection().text()
+            return doc.blockCount(), doc.size().height(), copied, suffix
+
+        for source in ['    alpha\n    omega', '~~~\nalpha\nomega\n~~~']:
+            for extensions in [['fenced_code'], ['fenced_code', 'codehilite']]:
+                with self.subTest(source=source, extensions=extensions):
+                    expected = render(markdown(source, extensions=extensions))
+                    actual = render(markdown(source, extensions=[*extensions, PosMapExtension()]))
+                    self.assertIn('omega', expected[2])
+                    self.assertEqual(actual, expected)
+
+    def test_codeEndClearedWhenPreviewChanges(self):
+        preview = self.createPreview()
+        preview.setHtml(markdown('    alpha', extensions=[PosMapExtension()]))
+        self.waitForLoading(preview)
+        self.assertIn(1, preview.syncscroll.posmap)
+        preview.setHtml('<p>plain</p>')
+        self.waitForLoading(preview)
+        self.assertEqual(preview.syncscroll.posmap, {})
+
     def test_scrollListWithoutTrailingNewline(self):
-        source = '\n'.join(f' {i}. List item' for i in range(1, 41))
+        self.checkScrollAtEnd('\n'.join(f' {i}. List item' for i in range(1, 41)))
+
+    def test_scrollFencedCodeWithoutTrailingNewline(self):
+        self.checkScrollAtEnd('~~~\n' + 'line\n' * 80 + '~~~')
+
+    def test_scrollIndentedCodeWithoutTrailingNewline(self):
+        self.checkScrollAtEnd('\n'.join(['    line'] * 80))
+
+    def checkScrollAtEnd(self, source):
         self.editBox.setPlainText(source)
         with patch('ReText.tab.globalSettings.useWebEngine', False):
             preview = ReTextTab.createPreviewBox(self.tab, self.editBox)
         self.previews.append(preview)
         preview.resize(400, 200)
         preview.show()
-        preview.setHtml(markdown(source, extensions=[PosMapExtension()]))
+        preview.setHtml(markdown(source, extensions=['fenced_code', PosMapExtension()]))
         self.waitForLoading(preview)
 
         editorBar = self.editBox.verticalScrollBar()
@@ -266,6 +308,10 @@ class PreviewSyncScrollTest(unittest.TestCase):
         self.assertGreater(middle, 0)
         editorBar.setValue(editorBar.maximum())
         self.assertGreater(previewBar.value(), middle)
+
+        QTest.qWait(350)  # Let the preview scroll feedback guard expire.
+        previewBar.setValue(0)
+        self.assertLess(editorBar.value(), editorBar.maximum() // 2)
 
     def test_previewScrollMovesEditor(self):
         preview = self.createPreview()
