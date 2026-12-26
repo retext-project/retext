@@ -41,6 +41,25 @@ except ImportError:
 
 PreviewDisabled, PreviewLive, PreviewNormal = range(3)
 
+def decodeText(data):
+    """Decodes data as UTF-8 or, if it is not valid UTF-8, in the system encoding."""
+    if data.startswith(BOM_UTF8):
+        return data.decode('utf-8-sig'), 'utf-8-sig'
+
+    # A single-byte system encoding may silently misread valid UTF-8.
+    try:
+        return data.decode('utf-8'), 'utf-8'
+    except UnicodeDecodeError:
+        encoding = locale.getpreferredencoding(False)
+    return data.decode(encoding), encoding
+
+
+def readStyleSheet(fileName):
+    with open(fileName, 'rb') as sheetfile:
+        text, _ = decodeText(sheetfile.read())
+    return text.replace('\r\n', '\n')
+
+
 class ReTextTab(QSplitter):
 
     fileNameChanged = pyqtSignal()
@@ -335,15 +354,7 @@ class ReTextTab(QSplitter):
         encoding = encoding or globalSettings.defaultCodec
         if encoding:
             return data.decode(encoding), encoding
-        if data.startswith(BOM_UTF8):
-            return data.decode('utf-8-sig'), 'utf-8-sig'
-
-        # A single-byte system encoding may silently misread valid UTF-8.
-        try:
-            return data.decode('utf-8'), 'utf-8'
-        except UnicodeDecodeError:
-            encoding = locale.getpreferredencoding(False)
-        return data.decode(encoding), encoding
+        return decodeText(data)
 
     def readTextFromFile(self, fileName=None, encoding=None):
         previousFileName = self._fileName

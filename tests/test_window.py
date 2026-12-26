@@ -472,6 +472,37 @@ class TestWindow(unittest.TestCase):
                 self.assertTrue(window.currentTab.writeTextToFile(str(path)))
                 self.assertEqual(path.read_bytes(), '2 × 3'.encode(encoding))
 
+    @patch('ReText.window.QMessageBox.warning')
+    def test_exportedHtmlIsUtf8UnlessConfigured(self, warning):
+        self.window = ReTextWindow()
+        self.window.createNew('2 × 3 ✓')
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, 'export.html')
+            self.window.saveHtml(str(path))
+            warning.assert_not_called()
+            self.assertIn('2 × 3 ✓', path.read_text(encoding='utf-8'))
+
+            # The document cannot be encoded: warn, and keep the previous export.
+            exported = path.read_bytes()
+            self.globalSettingsMock.defaultCodec = 'cp1252'
+            self.window.saveHtml(str(path))
+            warning.assert_called_once()
+            self.assertEqual(path.read_bytes(), exported)
+
+    @patch('ReText.window.QMessageBox.warning')
+    @patch('locale.getpreferredencoding', return_value='cp1252')
+    def test_styleSheetEncoding(self, preferredEncoding, warning):
+        self.window = ReTextWindow()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory, 'style.css')
+            self.globalSettingsMock.styleSheet = str(path)
+            for encoding in ('utf-8', 'utf-8-sig', 'cp1252'):
+                with self.subTest(encoding=encoding):
+                    path.write_bytes('q { quotes: "«" "»" }\r\n'.encode(encoding))
+                    self.window.updateStyleSheet()
+                    warning.assert_not_called()
+                    self.assertEqual(self.window.ss, 'q { quotes: "«" "»" }\n')
+
     def test_savingKeepsLineEndings(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
