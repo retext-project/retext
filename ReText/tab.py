@@ -119,6 +119,9 @@ class ReTextTab(QSplitter):
 
         def sourceLineToEditorPosition(sourceLine):
             doc = editBox.document()
+            # A list ending at EOF can refer to the line just past the document.
+            if sourceLine == doc.blockCount():
+                return doc.documentLayout().documentSize().height()
             block = doc.findBlockByNumber(sourceLine)
             rect = doc.documentLayout().blockBoundingRect(block)
             return rect.top()

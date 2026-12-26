@@ -17,11 +17,13 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import sys
+from itertools import product
 from textwrap import dedent
 from unittest import TestCase, skipIf
+from unittest.mock import patch
 
 from markdown import Markdown, markdown
-from markdown.extensions.codehilite import CodeHiliteExtension
+from markdown.extensions.codehilite import CodeHilite, CodeHiliteExtension
 from markdown.extensions.fenced_code import FencedCodeExtension
 
 from ReText.mdx_posmap import PosMapExtension
@@ -64,6 +66,73 @@ class PosMapTest(TestCase):
         self.assertIn('<pre data-posmap="10"><code>code block, line 10', html)
         self.assertNotIn("posmapmarker", html)
 
+    def test_listEnd(self):
+        for marker, tag in [('1.', 'ol'), ('-', 'ul')]:
+            for ending in ['', '\n']:
+                with self.subTest(marker=marker, ending=ending):
+                    text = f'{marker} first\n{marker} second{ending}'
+                    html = markdown(text, extensions=[PosMapExtension()])
+                    self.assertIn(f'<{tag} data-posmap="2">', html)
+
+    def test_codeBlockEnd(self):
+        blocks = ['    first\n    second', '~~~\nfirst\nsecond\n~~~']
+        cases = product(blocks, ['\n', '\r\n'], ['', '\n', '\n\n'], [False, True])
+        for block, newline, ending, highlighted in cases:
+            text = (block + ending).replace('\n', newline)
+            with self.subTest(text=text, highlighted=highlighted):
+                extensions = [FencedCodeExtension(), PosMapExtension()]
+                if highlighted:
+                    extensions.append(CodeHiliteExtension())
+                html = markdown(text, extensions=extensions)
+                self.assertEqual(html.count('data-posmap='), 1)
+                self.assertIn(f'data-posmap="{len(text.splitlines())}"', html)
+
+    def test_codeBlockAfterList(self):
+        text = 'Intro\n\n- item\n\n~~~\nexample\n~~~'
+        html = markdown(text, extensions=[FencedCodeExtension(), PosMapExtension()])
+        self.assertIn('<p data-posmap="1">Intro</p>', html)
+        self.assertIn('<ul data-posmap="3">', html)
+        self.assertIn('<pre data-posmap="7" data-posmap-eof="">', html)
+
+    def test_nonCodeEnd(self):
+        for text in ['Last paragraph', '<div>Last block</div>', '<pre><code>literal</code></pre>']:
+            self.assertEqual(markdown(text, extensions=[PosMapExtension()]), markdown(text))
+
+    def test_literalCodeIsNotAnEndMarker(self):
+        blocks = [
+            '<div>\n    <pre><code>alpha</code></pre>\n    <p>omega</p></div>',
+            '<pre><code>alpha\n    omega</code></pre>',
+            '<div class="codehilite"><pre><span></span><code>alpha\n    omega</code></pre></div>',
+        ]
+        for block in blocks:
+            with self.subTest(block=block):
+                self.assertEqual(markdown(block, extensions=self.extensionsPosMap), markdown(block))
+
+    def test_literalAndGeneratedCode(self):
+        literal = '<div>\n    <pre><code>alpha</code></pre>\n    <p>omega</p></div>'
+        for code in ['~~~\nexample\n~~~', '    example']:
+            with self.subTest(code=code):
+                html = markdown(code + '\n\n' + literal, extensions=self.extensionsPosMap)
+                self.assertNotIn('data-posmap-eof', html)
+                self.assertTrue(html.endswith(literal))
+                html = markdown(literal + '\n\n' + code, extensions=self.extensionsPosMap)
+                self.assertTrue(html.startswith(literal))
+                self.assertEqual(html.count('data-posmap-eof'), 1)
+
+    def assertHighlightedBlock(self, text, html, expected):
+        marker = f'<pre data-posmap="{len(text.splitlines())}" data-posmap-eof="">'
+        self.assertMultiLineEqual(html, expected.replace('<pre>', marker, 1))
+
+    def test_legacyCodeHilite(self):
+        # Markdown 3.0 and 3.1 omit the code element with Pygments.
+        block = '<div class="codehilite"><pre><span></span>alpha\nomega\n</pre></div>'
+        with patch.object(CodeHilite, 'hilite', return_value=block):
+            for text in ['    alpha\n    omega', '~~~\nalpha\nomega\n~~~']:
+                with self.subTest(text=text):
+                    html = markdown(text, extensions=self.extensionsPosMap)
+                    self.assertHighlightedBlock(text, html, block)
+        self.assertEqual(markdown(block, extensions=self.extensionsPosMap), block)
+
     def test_highlightC(self):
         text = dedent("""\
         ```c
@@ -77,7 +146,7 @@ class PosMapTest(TestCase):
         html = markdown(text, extensions=self.extensionsPosMap)
         expected = markdown(text, extensions=self.extensionsNoPosMap)
         self.assertIn('<div class="codehilite">', html)
-        self.assertMultiLineEqual(html, expected)
+        self.assertHighlightedBlock(text, html, expected)
 
     def test_highlightEmptyC(self):
         text = dedent("""\
@@ -87,7 +156,7 @@ class PosMapTest(TestCase):
         html = markdown(text, extensions=self.extensionsPosMap)
         expected = markdown(text, extensions=self.extensionsNoPosMap)
         self.assertIn('<div class="codehilite">', html)
-        self.assertMultiLineEqual(html, expected)
+        self.assertHighlightedBlock(text, html, expected)
 
     def test_highlightPython(self):
         text = dedent("""\
@@ -98,7 +167,7 @@ class PosMapTest(TestCase):
         html = markdown(text, extensions=self.extensionsPosMap)
         expected = markdown(text, extensions=self.extensionsNoPosMap)
         self.assertIn('<div class="codehilite">', html)
-        self.assertMultiLineEqual(html, expected)
+        self.assertHighlightedBlock(text, html, expected)
 
     def test_highlightEmptyPython(self):
         text = dedent("""\
@@ -108,7 +177,7 @@ class PosMapTest(TestCase):
         html = markdown(text, extensions=self.extensionsPosMap)
         expected = markdown(text, extensions=self.extensionsNoPosMap)
         self.assertIn('<div class="codehilite">', html)
-        self.assertMultiLineEqual(html, expected)
+        self.assertHighlightedBlock(text, html, expected)
 
     def test_traditionalCodeBlock(self):
         text = dedent("""\
@@ -131,10 +200,21 @@ class PosMapTest(TestCase):
         # updates of a tab happen in the same process.
         for _ in range(sys.getrecursionlimit()):
             md = Markdown(extensions=[*codeExtensions, PosMapExtension()])
-        self.assertMultiLineEqual(md.convert(text), expected)
+        self.assertHighlightedBlock(text, md.convert(text), expected)
 
     def test_manyConversions(self):
         self.checkManyConversions([CodeHiliteExtension(), FencedCodeExtension()])
+
+    @skipIf(SuperFencesCodeExtension is None,
+            "pymdownx module is not available")
+    def test_legacySuperFences(self):
+        block = '<div class="highlight"><pre><span></span>alpha\nomega\n</pre></div>'
+        text = '~~~text\nalpha\nomega\n~~~'
+        with patch('pymdownx.highlight.Highlight.highlight', return_value=block):
+            html = markdown(text, extensions=[SuperFencesCodeExtension(), PosMapExtension()])
+            self.assertHighlightedBlock(text, html, block)
+        html = markdown(block, extensions=[SuperFencesCodeExtension(), PosMapExtension()])
+        self.assertEqual(html, block)
 
     @skipIf(SuperFencesCodeExtension is None,
             "pymdownx module is not available")
@@ -158,7 +238,7 @@ class PosMapTest(TestCase):
         html = markdown(text, extensions=extensions)
         self.assertNotIn("posmapmarker", html)
         expected = markdown(text, extensions=[SuperFencesCodeExtension()])
-        self.assertMultiLineEqual(html, expected)
+        self.assertHighlightedBlock(text, html, expected)
 
     @skipIf(SuperFencesCodeExtension is None,
             "pymdownx module is not available")
