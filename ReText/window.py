@@ -36,6 +36,7 @@ from ReText.tab import (
     PreviewNormal,
     ReTextTab,
     ReTextWebEnginePreview,
+    readStyleSheet,
 )
 from ReText.tabledialog import InsertTableDialog
 
@@ -519,9 +520,8 @@ class ReTextWindow(QMainWindow):
         self.ss = None
         if globalSettings.styleSheet:
             try:
-                with open(globalSettings.styleSheet) as sheetfile:
-                    self.ss = sheetfile.read()
-            except OSError as ex:
+                self.ss = readStyleSheet(globalSettings.styleSheet)
+            except (OSError, UnicodeDecodeError) as ex:
                 QMessageBox.warning(self, '', str(ex))
 
     def initTabWidget(self):
@@ -1081,8 +1081,10 @@ class ReTextWindow(QMainWindow):
         except Exception:
             return self.printError()
 
-        encoding = globalSettings.defaultCodec or None
+        encoding = globalSettings.defaultCodec or 'utf-8'
         try:
+            # Fail here, before open() empties an existing file.
+            htmltext.encode(encoding)
             with open(fileName, 'w', encoding=encoding) as htmlFile:
                 htmlFile.write(htmltext)
         except (OSError, UnicodeEncodeError, LookupError) as ex:
