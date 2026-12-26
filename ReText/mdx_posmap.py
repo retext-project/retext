@@ -23,6 +23,7 @@ from markdown.blockprocessors import BlockProcessor
 from markdown.extensions import Extension
 from markdown.extensions.codehilite import CodeHilite
 from markdown.preprocessors import Preprocessor
+from markdown.treeprocessors import Treeprocessor
 from markdown.util import HTML_PLACEHOLDER_RE
 
 try:
@@ -46,6 +47,7 @@ class PosMapExtension(Extension):
         md.preprocessors.register(PosMapMarkPreprocessor(md), 'posmap_mark', 50)
         md.preprocessors.register(PosMapCleanPreprocessor(md), 'posmap_clean', 5)
         md.parser.blockprocessors.register(PosMapBlockProcessor(md.parser), 'posmap', 150)
+        md.treeprocessors.register(PosMapListEndProcessor(md), 'posmap_list_end', 25)
 
 
 # Monkey patch CodeHilite constructor to remove the posmap markers from
@@ -75,6 +77,7 @@ class PosMapMarkPreprocessor(Preprocessor):
     """ PosMapMarkPreprocessor - insert __posmapmarker__linenr entries at each empty line """
 
     def run(self, lines):
+        self.line_count = len(lines)
         new_text = []
         for i, line in enumerate(lines):
             new_text.append(line)
@@ -131,6 +134,16 @@ class PosMapBlockProcessor(BlockProcessor):
             if last_child.text and re.match(HTML_PLACEHOLDER_RE, last_child.text):
                 last_child = SubElement(parent, 'p')
             last_child.set('data-posmap', line_nr)
+
+
+class PosMapListEndProcessor(Treeprocessor):
+    """Map the end of a list even when there is no following blank line."""
+
+    def run(self, root):
+        if len(root) and root[-1].tag in ('ol', 'ul'):
+            line_count = self.md.preprocessors['posmap_mark'].line_count
+            root[-1].attrib.setdefault('data-posmap', str(line_count))
+
 
 def makeExtension(*args, **kwargs):
     return PosMapExtension(*args, **kwargs)

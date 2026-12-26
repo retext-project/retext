@@ -64,6 +64,14 @@ class PosMapTest(TestCase):
         self.assertIn('<pre data-posmap="10"><code>code block, line 10', html)
         self.assertNotIn("posmapmarker", html)
 
+    def test_listEnd(self):
+        for marker, tag in [('1.', 'ol'), ('-', 'ul')]:
+            for ending in ['', '\n']:
+                with self.subTest(marker=marker, ending=ending):
+                    text = f'{marker} first\n{marker} second{ending}'
+                    html = markdown(text, extensions=[PosMapExtension()])
+                    self.assertIn(f'<{tag} data-posmap="2">', html)
+
     def test_highlightC(self):
         text = dedent("""\
         ```c

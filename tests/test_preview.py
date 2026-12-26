@@ -22,12 +22,15 @@ import unittest
 import warnings
 from unittest.mock import MagicMock, patch
 
+from markdown import markdown
 from PyQt6.QtCore import QDir, QPoint, Qt, QUrl
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QTextEdit
 
 from ReText.editor import ReTextEdit
+from ReText.mdx_posmap import PosMapExtension
 from ReText.preview import PreviewFrameAdapter, ReTextPreview, insertPosmapAnchors
+from ReText.tab import ReTextTab
 
 QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 app = QApplication.instance() or QApplication(sys.argv)
@@ -244,6 +247,25 @@ class PreviewSyncScrollTest(unittest.TestCase):
 
         editorBar.setValue(0)
         self.assertLess(previewBar.value(), middle)
+
+    def test_scrollListWithoutTrailingNewline(self):
+        source = '\n'.join(f' {i}. List item' for i in range(1, 41))
+        self.editBox.setPlainText(source)
+        with patch('ReText.tab.globalSettings.useWebEngine', False):
+            preview = ReTextTab.createPreviewBox(self.tab, self.editBox)
+        self.previews.append(preview)
+        preview.resize(400, 200)
+        preview.show()
+        preview.setHtml(markdown(source, extensions=[PosMapExtension()]))
+        self.waitForLoading(preview)
+
+        editorBar = self.editBox.verticalScrollBar()
+        previewBar = preview.verticalScrollBar()
+        editorBar.setValue(editorBar.maximum() // 2)
+        middle = previewBar.value()
+        self.assertGreater(middle, 0)
+        editorBar.setValue(editorBar.maximum())
+        self.assertGreater(previewBar.value(), middle)
 
     def test_previewScrollMovesEditor(self):
         preview = self.createPreview()
