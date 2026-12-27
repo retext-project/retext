@@ -1083,10 +1083,10 @@ class ReTextWindow(QMainWindow):
 
         encoding = globalSettings.defaultCodec or 'utf-8'
         try:
-            # Fail here, before open() empties an existing file.
-            htmltext.encode(encoding)
-            with open(fileName, 'w', encoding=encoding) as htmlFile:
-                htmlFile.write(htmltext)
+            # Encode before open() empties an existing file.
+            data = htmltext.encode(encoding)
+            with open(fileName, 'wb') as htmlFile:
+                htmlFile.write(data)
         except (OSError, UnicodeEncodeError, LookupError) as ex:
             QMessageBox.warning(self, '', str(ex))
 

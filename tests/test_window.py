@@ -475,6 +475,8 @@ class TestWindow(unittest.TestCase):
     @patch('ReText.window.QMessageBox.warning')
     def test_exportedHtmlIsUtf8UnlessConfigured(self, warning):
         self.window = ReTextWindow()
+        # Markdown export also needs python-markdown-math, which may be missing.
+        self.window.setDefaultMarkup(markups.ReStructuredTextMarkup)
         self.window.createNew('2 × 3 ✓')
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory, 'export.html')
