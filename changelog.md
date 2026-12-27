@@ -1,3 +1,8 @@
+## Unreleased
+
+* Issue #598 — Keep table columns aligned when editing wide or fullwidth
+  characters and combining accents.
+
 ## ReText 8.1.0 (2025-01-09)
 
 * Dependency changes:

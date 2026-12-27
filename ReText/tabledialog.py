@@ -74,4 +74,4 @@ class InsertTableDialog(QDialog):
 
         # Activate the Table editing mode
         self.parent.actionTableMode.setChecked(True)
-        tab.editBox.tableModeEnabled = True
+        tab.editBox.enableTableMode(True)
