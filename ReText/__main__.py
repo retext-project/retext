@@ -36,6 +36,7 @@ from PyQt6.QtNetwork import QNetworkProxyFactory
 from PyQt6.QtWidgets import QApplication
 
 from ReText import app_version, cache, globalSettings, packageDir, settings
+from ReText.tab import readStyleSheet
 from ReText.window import ReTextWindow
 
 
@@ -96,8 +97,7 @@ def main():
     print('Using configuration file:', settings.fileName())
     print('Using cache file:', cache.fileName())
     if globalSettings.appStyleSheet:
-        with open(globalSettings.appStyleSheet) as sheetfile:
-            app.setStyleSheet(sheetfile.read())
+        app.setStyleSheet(readStyleSheet(globalSettings.appStyleSheet))
     window = ReTextWindow()
 
     # ReText can change directory when loading files, so we
