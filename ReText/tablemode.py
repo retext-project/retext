@@ -17,6 +17,8 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import sys
+import unicodedata
+from bisect import bisect_left
 
 from markups import MarkdownMarkup, ReStructuredTextMarkup
 from PyQt6.QtGui import QTextCursor
@@ -25,10 +27,23 @@ from ReText import QString_length
 
 LARGER_THAN_ANYTHING = sys.maxsize
 
+def _displayColumns(text):
+    """Expand wide characters for alignment, mapping each column back to a Qt cursor position."""
+    columns = []
+    positions = [0]
+    for char in text:
+        width = 2 if unicodedata.east_asian_width(char) in ('W', 'F') else 1
+        if unicodedata.combining(char):
+            width = 0
+        columns.append(char * width)
+        positions.extend([positions[-1]] * width)
+        positions[-1] += QString_length(char)
+    return ''.join(columns), positions
+
 class Row:
     def __init__(self, block=None, text=None, separatorline=False, paddingchar=' '):
         self.block = block
-        self.text = text
+        self.text, self.positions = _displayColumns(text or '')
         self.separatorline = separatorline
         self.paddingchar = paddingchar
 
@@ -67,7 +82,7 @@ def _getTableLines(doc, pos, markupClass):
                 row.separatorline = True
                 row.paddingchar = row.text.strip()[1]
                 row.text = row.text.replace('+', '|')
-    return rows, editedlineindex, offset
+    return rows, editedlineindex, bisect_left(rows[editedlineindex].positions, offset)
 
 # Modify the edited line to put the table borders after the edition in their original positions.
 # It does not matter that this function changes the position of table borders before the edition,
@@ -229,7 +244,7 @@ def _performEdits(cursor, rows, editLists, linewithoffset, offset):
             if i == linewithoffset:
                 editpos += offset
 
-            cursor.setPosition(row.block.position() + editpos)
+            cursor.setPosition(row.block.position() + row.positions[editpos])
             if editsize > 0:
                 cursor.insertText(editsize * row.paddingchar)
             else:
@@ -237,7 +252,7 @@ def _performEdits(cursor, rows, editLists, linewithoffset, offset):
                     cursor.deletePreviousChar()
     cursor.endEditBlock()
 
-def adjustTableToChanges(doc, pos, editsize, markupClass):
+def adjustTableToChanges(doc, pos, editsize, markupClass, previousLine):
     if markupClass in (MarkdownMarkup, ReStructuredTextMarkup):
 
         # This is needed because in ReSt cells can span multiple columns
@@ -247,6 +262,9 @@ def adjustTableToChanges(doc, pos, editsize, markupClass):
 
         rows, editedlineindex, offset = _getTableLines(doc, pos, markupClass)
 
+        edited = rows[editedlineindex]
+        if previousLine is not None and QString_length(previousLine) + editsize == edited.positions[-1]:
+            editsize = len(edited.text) - len(_displayColumns(previousLine)[0])
         _sortaUndoEdit(rows, editedlineindex, offset, editsize)
 
         editLists = _determineEditLists(rows, editedlineindex, offset, editsize, alignWithAnyEdge)
@@ -309,6 +327,8 @@ def handleReturn(cursor, markupClass, newRow):
     if not ('| ' in oldLine or ' |' in oldLine):
         cursor.setPosition(cursor.block().position() + positionInBlock)
         return False
+    oldLine, positions = _displayColumns(oldLine)
+    positionInBlock = bisect_left(positions, positionInBlock)
     indentChars, oldLine = oldLine[:indent], oldLine[indent:]
     newLine = ''.join('|' if c in '+|' else ' ' for c in oldLine).rstrip()
     cursor.movePosition(QTextCursor.MoveOperation.EndOfBlock)

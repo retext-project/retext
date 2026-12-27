@@ -200,6 +200,7 @@ class ReTextEdit(QTextEdit):
         self.setWrapModeAndWidth()
         self.document().blockCountChanged.connect(self.updateLineNumberAreaWidth)
         self.cursorPositionChanged.connect(self.highlightCurrentLine)
+        self.cursorPositionChanged.connect(self.rememberTableLine)
         self.document().contentsChange.connect(self.contentsChange)
         self.settings = settings
         if globalSettings.useFakeVim:
@@ -529,6 +530,13 @@ class ReTextEdit(QTextEdit):
 
     def enableTableMode(self, enable):
         self.tableModeEnabled = enable
+        self.rememberTableLine()
+
+    def rememberTableLine(self):
+        # contentsChange reports how many UTF-16 units were removed, but not their display width.
+        if self.tableModeEnabled:
+            self.tableBlock = self.textCursor().block()
+            self.tableLine = self.tableBlock.text()
 
     def backupCursorPositionOnLine(self):
         return self.textCursor().positionInBlock()
@@ -543,7 +551,10 @@ class ReTextEdit(QTextEdit):
             markupClass = self.tab.getActiveMarkupClass()
 
             cursorPosition = self.backupCursorPositionOnLine()
-            tablemode.adjustTableToChanges(self.document(), pos, added - removed, markupClass)
+            previousLine = self.tableLine if self.document().findBlock(pos) == self.tableBlock else None
+            tablemode.adjustTableToChanges(self.document(), pos, added - removed,
+                                           markupClass, previousLine)
+            self.rememberTableLine()
             self.restoreCursorPositionOnLine(cursorPosition)
         self.lineNumberArea.update()
         self.updateTextStatistics()

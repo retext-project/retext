@@ -388,6 +388,39 @@ class TestTableEditing(unittest.TestCase):
         self.assertEqual(editor.toPlainText(), expected)
         self.assertEqual(editor.textCursor().positionInBlock(), 0)
 
+    def test_wideMarkdownCells(self):
+        before = '| abc | def |\n|-----|-----|\n| x   | y   |'
+        editor = self.tableEditor(MarkdownMarkup, before)
+        editor.setTextCursor(editor.document().find('x'))
+        editor.insertPlainText('你好')
+        expanded = '| abc | def |\n|-----|-----|\n| 你好| y   |'
+        self.assertEqual(editor.toPlainText(), expanded)
+        self.assertEqual(editor.textCursor().positionInBlock(), 4)
+        editor.undo()
+        self.assertEqual(editor.toPlainText(), before)
+        editor.redo()
+        self.assertEqual(editor.toPlainText(), expanded)
+        editor.insertPlainText('！')
+        self.assertEqual(editor.toPlainText(),
+                         '| abc   | def |\n|-------|-----|\n| 你好！| y   |')
+        QTest.keyClick(editor, Qt.Key.Key_Backspace)
+        self.assertEqual(editor.toPlainText(), expanded)
+
+    def test_replaceWideCharacterInMarkdown(self):
+        editor = self.tableEditor(MarkdownMarkup, '| abc | def |\n|-----|-----|\n| 你好| y   |')
+        editor.setTextCursor(editor.document().find('好'))
+        editor.insertPlainText('a')
+        self.assertEqual(editor.toPlainText(), '| abc | def |\n|-----|-----|\n| 你a | y   |')
+
+    def test_editAfterWideCharacterInGrid(self):
+        before = '+-----+-----+\n| 你好| abc |\n+-----+-----+'
+        editor = self.tableEditor(ReStructuredTextMarkup, before)
+        cursor = editor.document().find('abc')
+        cursor.clearSelection()
+        editor.setTextCursor(cursor)
+        editor.insertPlainText('中文')
+        self.assertEqual(editor.toPlainText(), '+-----+--------+\n| 你好| abc中文|\n+-----+--------+')
+
     def test_shrinkGridColumnPreservesPadding(self):
         before = (
             '  +------+------------+-----+\n'
@@ -457,6 +490,13 @@ class TestTableEditing(unittest.TestCase):
             '  +=====+======+')
         self.assertEqual(editor.toPlainText(), expected)
         self.assertEqual(editor.textCursor().position(), editor.document().find('bc').selectionStart())
+
+    def test_returnAfterWideMarkdownCell(self):
+        before = '| 中文 | a\u0301b |\n| ---- | -- |'
+        editor = self.tableEditor(MarkdownMarkup, before)
+        self.pressReturn(editor, 'a\u0301b')
+        self.assertEqual(editor.toPlainText(), '| 中文 | a\u0301b |\n|      |    |\n| ---- | -- |')
+        self.assertEqual(editor.textCursor().positionInBlock(), 11)
 
     def test_returnAddsMarkdownRow(self):
         before = (
