@@ -9,10 +9,6 @@ AsciiDoc. One can also add support for [custom markups] using Python modules.
 
 ![ReText on Plasma 5 desktop][Screenshot]
 
-Table editing mode treats wide and fullwidth characters as two columns
-and combining accents as zero columns. For aligned borders, use a font
-that displays these characters at the corresponding widths.
-
 To install ReText, make sure that you have [Python] (3.9 or later) installed,
 and run `pip3 install ReText`. To avoid system-wide installation, you can
 create a [virtual environment] and install from there. You can also manually

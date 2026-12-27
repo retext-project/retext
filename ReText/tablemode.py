@@ -29,9 +29,6 @@ LARGER_THAN_ANYTHING = sys.maxsize
 
 def _displayColumns(text):
     """Expand wide characters for alignment, mapping each column back to a Qt cursor position."""
-    if text.isascii():
-        return text, range(len(text) + 1)
-
     columns = []
     positions = [0]
     for char in text:
