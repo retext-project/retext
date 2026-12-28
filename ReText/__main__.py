@@ -45,7 +45,16 @@ def canonicalize(option):
         return option
     return abspath(option)
 
+def exceptHook(excType, excValue, excTraceback):
+    sys.__excepthook__(excType, excValue, excTraceback)
+
 def main():
+    # PyQt aborts the process on an unhandled exception, but only while
+    # sys.excepthook is the default one. Replace it, so that ReText keeps
+    # running and the user can still save the open documents.
+    if sys.excepthook is sys.__excepthook__:
+        sys.excepthook = exceptHook
+
     multiprocessing.set_start_method('spawn')
 
     if markups.__version_tuple__ < (2, ):
