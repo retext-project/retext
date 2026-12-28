@@ -43,6 +43,9 @@ from PyQt6.QtWidgets import QApplication, QWidget
 from ReText.editor import ReTextEdit
 from ReText.tab import ReTextWebEnginePreview
 
+if ReTextWebEnginePreview:
+    from ReText.webenginepreview import CAN_DISABLE_LOCAL_FILE_ACCESS
+
 QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
 app = QApplication.instance() or QApplication(sys.argv)
 
@@ -203,6 +206,25 @@ class WebEnginePreviewLinksTest(unittest.TestCase):
                 () => { window.fetchResult = "blocked"; });
             </script>""")
         self.assertEqual(self.waitFor("window.fetchResult"), "blocked")
+
+    @unittest.skipUnless(ReTextWebEnginePreview and CAN_DISABLE_LOCAL_FILE_ACCESS,
+                         "local file access cannot be disabled before Qt WebEngine 6.9.1")
+    def test_localHtmlInIframeCannotReadLocalFiles(self):
+        (self.dir / "evil.html").write_text("""<iframe id="f" src="data.txt"></iframe>
+            <script>
+            onload = () => {
+                let data;
+                try { data = document.getElementById("f").contentDocument.body.innerText; }
+                catch (e) { data = "blocked"; }
+                parent.postMessage(data, "*");
+            };
+            </script>""")
+        self.load("""<iframe src="evil.html"></iframe>
+            <script>
+            window.received = null;
+            addEventListener("message", event => { window.received = event.data; });
+            </script>""")
+        self.assertEqual(self.waitFor("window.received"), "blocked")
 
     def test_anchorLinkScrolls(self):
         self.clickLink("#sec")

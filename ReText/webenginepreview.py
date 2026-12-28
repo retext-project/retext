@@ -35,6 +35,7 @@ from PyQt6.QtWebEngineCore import (
     QWebEngineUrlRequestInfo,
     QWebEngineUrlRequestInterceptor,
     QWebEngineUrlScheme,
+    qWebEngineVersion,
 )
 from PyQt6.QtWebEngineWidgets import QWebEngineView
 from PyQt6.QtWidgets import QApplication, QLabel
@@ -65,6 +66,12 @@ document.addEventListener("click", function (event) {
     }
 });
 '''
+
+
+# Before Qt WebEngine 6.9.1, disabling LocalContentCanAccessFileUrls makes the
+# renderer hang when a local HTML file in an iframe embeds another local file.
+CAN_DISABLE_LOCAL_FILE_ACCESS = (
+    tuple(int(part) for part in qWebEngineVersion().split('.')[:3]) >= (6, 9, 1))
 
 
 class ReTextWebEngineUrlRequestInterceptor(QWebEngineUrlRequestInterceptor):
@@ -197,6 +204,9 @@ class ReTextWebEnginePreview(QWebEngineView):
 
         settings = self.settings()
         settings.setDefaultTextEncoding('utf-8')
+        if CAN_DISABLE_LOCAL_FILE_ACCESS:
+            # Local HTML files, e.g. in iframes, must not be able to read other local files
+            settings.setAttribute(QWebEngineSettings.WebAttribute.LocalContentCanAccessFileUrls, False)
         # QGuiApplication.instance().styleHints().colorScheme() does not seem to
         # work properly on KDE Plasma, so let's re-use the same approach as our
         # editor uses.
