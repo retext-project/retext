@@ -20,35 +20,14 @@ import subprocess
 import sys
 import unittest
 
-import ReText
-
-# Runs main() with a slot that raises an exception. The exit code is only set
-# if the event loop is still running after that.
-SCRIPT_RAISING_IN_SLOT = '''
-from unittest.mock import MagicMock, patch
-from PyQt6.QtCore import QCoreApplication, QTimer
-from ReText.__main__ import main
-
-def slot():
-    QTimer.singleShot(0, lambda: QCoreApplication.exit(42))
-    raise RuntimeError('raised in a slot')
-
-def createWindow():
-    QTimer.singleShot(0, slot)
-    return MagicMock()
-
-with patch('ReText.__main__.ReTextWindow', createWindow):
-    main()
-'''
-
 
 class TestMain(unittest.TestCase):
 
     def test_keepsRunningAfterUnhandledException(self):
         # An abort would also end the test run, so use a separate process
         process = subprocess.run(
-            [sys.executable, '-c', SCRIPT_RAISING_IN_SLOT, '--new-window'],
-            cwd=os.path.dirname(ReText.packageDir),
+            [sys.executable, '-m', 'tests.raise_in_slot', '--new-window'],
+            cwd=os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
             stderr=subprocess.PIPE,
             stdout=subprocess.DEVNULL,
             text=True,
