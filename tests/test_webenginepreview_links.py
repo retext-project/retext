@@ -207,8 +207,6 @@ class WebEnginePreviewLinksTest(unittest.TestCase):
             </script>""")
         self.assertEqual(self.waitFor("window.fetchResult"), "blocked")
 
-    @unittest.skipUnless(ReTextWebEnginePreview and CAN_DISABLE_LOCAL_FILE_ACCESS,
-                         "local file access cannot be disabled before Qt WebEngine 6.9.1")
     def test_localHtmlInIframeCannotReadLocalFiles(self):
         (self.dir / "evil.html").write_text("""<iframe id="f" src="data.txt"></iframe>
             <script>
@@ -224,7 +222,12 @@ class WebEnginePreviewLinksTest(unittest.TestCase):
             window.received = null;
             addEventListener("message", event => { window.received = event.data; });
             </script>""")
-        self.assertEqual(self.waitFor("window.received"), "blocked")
+        if CAN_DISABLE_LOCAL_FILE_ACCESS:
+            self.assertEqual(self.waitFor("window.received"), "blocked")
+        else:
+            # Local files are not loaded in frames at all
+            QTest.qWait(500)
+            self.assertEqual(self.evalJs("String(window.received)"), "null")
 
     def test_anchorLinkScrolls(self):
         self.clickLink("#sec")

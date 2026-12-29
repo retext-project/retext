@@ -163,7 +163,8 @@ class ReTextWebEnginePage(QWebEnginePage):
 
     def acceptNavigationRequest(self, url, type, isMainFrame):
         if not isMainFrame:
-            return True
+            # Before Qt WebEngine 6.9.1, local HTML files in frames could read other local files
+            return CAN_DISABLE_LOCAL_FILE_ACCESS or not url.isLocalFile()
         if url.scheme() == "data":
             return True
         if url.isLocalFile():
