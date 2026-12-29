@@ -24,6 +24,7 @@ from os.path import exists
 
 from PyQt6.QtCore import (
     QDir,
+    QEvent,
     QObject,
     QPointF,
     QUrl,
@@ -31,6 +32,7 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import (
     QDesktopServices,
+    QKeySequence,
     QTextCursor,
     QTextDocument,
 )
@@ -208,6 +210,13 @@ class ReTextPreview(QTextBrowser):
         self.frameAdapter.loadStarted.emit()
         super().setHtml(insertPosmapAnchors(html, self.frameAdapter))
         self.frameAdapter.loadFinished.emit()
+
+    def event(self, event):
+        # Let QTextBrowser handle Copy even when the editor's Copy action is enabled.
+        if event.type() == QEvent.Type.ShortcutOverride and event.matches(QKeySequence.StandardKey.Copy):
+            event.accept()
+            return True
+        return super().event(event)
 
     def openInternal(self, link):
         url = link.url()

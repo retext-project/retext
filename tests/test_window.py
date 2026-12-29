@@ -440,6 +440,27 @@ class TestWindow(unittest.TestCase):
         self.window.actionCopyFilePath.trigger()
         self.assertEqual(app.clipboard().text(), self.window.currentTab.fileName)
 
+    def test_copyShortcutUsesPreviewSelection(self):
+        self.globalSettingsMock.useWebEngine = False
+        window = ReTextWindow()
+        window.createNew('**text**')
+        window.show()
+        self.addCleanup(window.hide)
+        window.activateWindow()
+        app.processEvents()
+        tab = window.currentTab
+        tab.editBox.selectAll()
+        for state in (PreviewNormal, PreviewLive):
+            with self.subTest(state=state):
+                window.setPreviewState(state)
+                tab.previewBox.setHtml('<b>text</b>')
+                tab.previewBox.setFocus()
+                tab.previewBox.selectAll()
+                tab.editBox.copy()
+                self.assertEqual(app.clipboard().text(), '**text**')
+                QTest.keySequence(tab.previewBox, window.actionCopy.shortcut())
+                self.assertEqual(app.clipboard().text(), 'text')
+
     @patch('locale.getpreferredencoding', return_value='cp1252')
     @patch('ReText.tab.QMessageBox.warning')
     def test_fileEncodingWithoutDetection(self, warning, preferredEncoding):
