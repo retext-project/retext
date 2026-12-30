@@ -29,7 +29,7 @@ from unittest.mock import MagicMock, patch
 import markups
 from markups.abstract import ConvertedMarkup
 from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtGui import QFont, QTextCursor
+from PyQt6.QtGui import QBrush, QColor, QFont, QPalette, QTextCursor
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
@@ -488,6 +488,28 @@ class TestWindow(unittest.TestCase):
             self.window.saveHtml(str(path))
             warning.assert_called_once()
             self.assertEqual(path.read_bytes(), exported)
+
+    def test_rstContentsHeadingUsesPreviewTextColor(self):
+        self.globalSettingsMock.defaultMarkup = 'reStructuredText'
+        self.window = ReTextWindow()
+        self.window.createNew('')
+        tab = self.window.currentTab
+        preview = tab.previewBox
+        palette = preview.palette()
+        palette.setColor(QPalette.ColorRole.Base, QColor('#202020'))
+        palette.setColor(QPalette.ColorRole.Text, QColor('#eeeeee'))
+        preview.setPalette(palette)
+
+        source = 'Intro\n\n.. contents::\n\nSection\n=======\n'
+        converted = markups.ReStructuredTextMarkup().convert(source)
+        preview.setHtml(tab.getHtmlFromConverted(converted, preview=True))
+        doc = preview.document()
+        entry = doc.find('Section')
+        heading = doc.find('Section', entry).charFormat()
+        self.assertTrue(heading.anchorHref().startswith('#'))
+        # Either use the default text brush or the explicit palette color.
+        self.assertIn(heading.foreground(), (QBrush(), palette.text()))
+        self.assertNotIn('-qt-foreground', tab.getHtmlFromConverted(converted))
 
     @patch('ReText.window.QMessageBox.warning')
     @patch('locale.getpreferredencoding', return_value='cp1252')
