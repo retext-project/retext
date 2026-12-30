@@ -23,7 +23,7 @@ import time
 from codecs import BOM_UTF8
 from os.path import dirname, exists, isdir, isfile, splitext
 
-from markups import find_markup_class_by_name, get_markup_for_file_name
+from markups import ReStructuredTextMarkup, find_markup_class_by_name, get_markup_for_file_name
 from markups.common import MODULE_HOME_PAGE
 from PyQt6.QtCore import QDir, QFile, QFileInfo, QPoint, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QTextCursor, QTextDocument
@@ -224,6 +224,12 @@ class ReTextTab(QSplitter):
             style = 'td, th { border: 1px solid #c3c3c3; padding: 0 3px 0 3px; }\n'
             style += 'table { border-collapse: collapse; }\n'
             style += 'img { max-width: 100%; }\n'
+            if (preview and self.activeMarkupClass == ReStructuredTextMarkup
+                    and isinstance(self.previewBox, ReTextPreview) and not self.cssFileExists):
+                # QTextDocument renders Docutils' color: inherit as black (QTBUG-151803).
+                # Clear the brush so the heading tracks the palette, with a fallback for older Qt.
+                textColor = self.previewBox.palette().text().color().name()
+                style += f'body a.toc-backref {{ color: {textColor}; -qt-foreground: none; }}\n'
             headers += '<style type="text/css">\n' + style + '</style>\n'
         baseName = self.getBaseName()
         if self.cssFileExists:
